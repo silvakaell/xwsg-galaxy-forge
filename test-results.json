@@ -1,0 +1,170 @@
+[
+  {
+    "layout": "linear",
+    "seed": 1,
+    "planets": 48,
+    "routes": 87,
+    "mean": 5.8
+  },
+  {
+    "layout": "linear",
+    "seed": 42,
+    "planets": 48,
+    "routes": 85,
+    "mean": 6.6
+  },
+  {
+    "layout": "linear",
+    "seed": 123456,
+    "planets": 48,
+    "routes": 87,
+    "mean": 5.7
+  },
+  {
+    "layout": "double",
+    "seed": 1,
+    "planets": 48,
+    "routes": 88,
+    "mean": 5.6
+  },
+  {
+    "layout": "double",
+    "seed": 42,
+    "planets": 48,
+    "routes": 86,
+    "mean": 5.9
+  },
+  {
+    "layout": "double",
+    "seed": 123456,
+    "planets": 48,
+    "routes": 85,
+    "mean": 5.3
+  },
+  {
+    "layout": "radial",
+    "seed": 1,
+    "planets": 48,
+    "routes": 90,
+    "mean": 5
+  },
+  {
+    "layout": "radial",
+    "seed": 42,
+    "planets": 48,
+    "routes": 90,
+    "mean": 5
+  },
+  {
+    "layout": "radial",
+    "seed": 123456,
+    "planets": 48,
+    "routes": 91,
+    "mean": 4.7
+  },
+  {
+    "layout": "ring",
+    "seed": 1,
+    "planets": 48,
+    "routes": 86,
+    "mean": 5.9
+  },
+  {
+    "layout": "ring",
+    "seed": 42,
+    "planets": 48,
+    "routes": 88,
+    "mean": 5.6
+  },
+  {
+    "layout": "ring",
+    "seed": 123456,
+    "planets": 48,
+    "routes": 88,
+    "mean": 5
+  },
+  {
+    "layout": "clusters",
+    "seed": 1,
+    "planets": 48,
+    "routes": 86,
+    "mean": 5.6
+  },
+  {
+    "layout": "clusters",
+    "seed": 42,
+    "planets": 48,
+    "routes": 88,
+    "mean": 5.5
+  },
+  {
+    "layout": "clusters",
+    "seed": 123456,
+    "planets": 48,
+    "routes": 88,
+    "mean": 5.3
+  },
+  {
+    "layout": "mesh",
+    "seed": 1,
+    "planets": 48,
+    "routes": 89,
+    "mean": 5
+  },
+  {
+    "layout": "mesh",
+    "seed": 42,
+    "planets": 48,
+    "routes": 91,
+    "mean": 5.2
+  },
+  {
+    "layout": "mesh",
+    "seed": 123456,
+    "planets": 48,
+    "routes": 91,
+    "mean": 4.9
+  },
+  {
+    "layout": "spiral",
+    "seed": 1,
+    "planets": 48,
+    "routes": 86,
+    "mean": 5.5
+  },
+  {
+    "layout": "spiral",
+    "seed": 42,
+    "planets": 48,
+    "routes": 88,
+    "mean": 5.2
+  },
+  {
+    "layout": "spiral",
+    "seed": 123456,
+    "planets": 48,
+    "routes": 88,
+    "mean": 5
+  },
+  {
+    "layout": "random",
+    "seed": 1,
+    "planets": 48,
+    "routes": 87,
+    "mean": 5.4
+  },
+  {
+    "layout": "random",
+    "seed": 42,
+    "planets": 48,
+    "routes": 91,
+    "mean": 4.7
+  },
+  {
+    "layout": "random",
+    "seed": 123456,
+    "planets": 48,
+    "routes": 93,
+    "mean": 5.1
+  }
+]
