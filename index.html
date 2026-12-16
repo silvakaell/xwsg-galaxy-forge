@@ -63,7 +63,8 @@ function randomMap(config, pools) {
       if(layout==='double'&&j<2){dy=j===0?-65:65;}
       else if(j>0){let h=layout==='double'?j-2:j-1, side=h%2===0?-1:1, row=Math.floor(h/2);
         if(['linear','double'].includes(layout)){dx=((row%3)-1)*69+(rng()-.5)*12;dy=side*(layout==='double'?155:105)+side*Math.floor(row/3)*83+(rng()-.5)*12;}
-        else if(layout==='crossed'){let cols=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/cols),col=j%cols,row=Math.floor(j/cols);dx=(col-(cols-1)/2)*112+(rng()-.5)*18;dy=(row-(rows-1)/2)*102+(rng()-.5)*18;}\n        else{let angle=(j-1)*2*Math.PI/(count-1)+i*.28;let radius=Math.max(85, count*12);dx=Math.cos(angle)*radius;dy=Math.sin(angle)*radius;}}
+        else if(layout==='crossed'){let cols=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/cols),col=j%cols,row=Math.floor(j/cols);dx=(col-(cols-1)/2)*112+(rng()-.5)*18;dy=(row-(rows-1)/2)*102+(rng()-.5)*18;}
+        else{let angle=(j-1)*2*Math.PI/(count-1)+i*.28;let radius=Math.max(85, count*12);dx=Math.cos(angle)*radius;dy=Math.sin(angle)*radius;}}
       let name=selected[nameIndex++];let id='p'+nameIndex;
       let p={id,name,x:round((x+dx)*scale),y:round((y+dy)*scale),type:'planet',region:'Setor '+(i+1),owner:'neutral',value:c.economy==='equal'?1:1+Math.floor(rng()*5),note:''};
       nodes.push(p);group.push(p);
