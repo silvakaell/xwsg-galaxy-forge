@@ -1,25 +1,31 @@
-# XWSG Galaxy Forge 2.0
+# XWSG Galaxy Forge 3.5
 
-Aplicativo independente, em HTML/JavaScript, com biblioteca e geração procedural. Abra `XWSG_Galaxy_Forge_2.0.html` no Chrome, Edge ou Firefox. Não requer servidor, instalação, internet ou API. Caso o navegador do chat não execute HTML, salve o arquivo e abra-o em seu navegador. O teste automatizado foi feito no Chromium carregando o conteúdo HTML local (o ambiente de teste bloqueia navegação `file://`).
+Editor independente de mapas galácticos para XWSG, feito em HTML e JavaScript. A versão publicada funciona no navegador e não exige servidor, instalação, internet ou API para editar e gerar mapas.
 
-## Biblioteca
-27 mapas: 3 originais, 12 randomizados (28/48/70 planetas), 4 campanhas Legends de 120 planetas, 4 playtests radiais e 4 playtests lineares. Os mapas de biblioteca foram incorporados a partir dos JSONs anteriores; não foram regenerados nem rebalanceados. O editor abre por padrão o Linear Beta. A galeria permite comparar e abrir qualquer cenário.
+## Recursos principais
+
+- Biblioteca de cenários e presets, incluindo mapas originais, mapas randomizados, campanhas Legends e topologias inspiradas em Rebellion, WAR, Empire at War e X-Wing.
+- Mapa vazio como primeira opção para construção manual.
+- Edição de planetas, Homeworlds, nós de trânsito e rotas; ferramentas de grupo, desfazer/refazer, zoom, medição e exportação PNG.
+- Gerador procedural com 8–120 planetas, setores, diferentes topologias, sementes reproduzíveis, facções, Homeworlds, custos, rotas e elementos de trânsito.
+- Wormholes ocultáveis visualmente sem remoção do mapa/JSON; randomização substitutiva e adição incremental de novas conexões.
+- Variantes sucessivas tentam evitar repetir os pares de wormholes da geração anterior; histórico local separado por preset e configuração.
+- Importação/exportação JSON no formato `xwsg-map-v1`, salvamento local no navegador e galeria de cenários.
+
+## Wormholes
+
+**Revelar wormholes** alterna apenas a visualização no editor. Rotas ocultas continuam no mapa, nos cálculos e no JSON exportado. **Randomizar wormholes** substitui os pares atuais. **Adicionar wormholes aleatórios** acrescenta novos pares sem apagar as conexões existentes, evita pares já conectados por qualquer rota e exclui Homeworlds. A descoberta individual e a visibilidade durante a partida são responsabilidade do motor XWSG, não do editor de layout.
 
 ## Gerar mapas
-1. Clique em **Criar mapa aleatório**.
-2. Escolha um modelo rápido ou ajuste as opções. O catálogo ampliado contém 183 nomes de mundos/locais de Star Wars, incluindo alguns sistemas e luas; o original contém os 27 planetas do playtest anterior. A Death Star é uma estação opcional, não um planeta.
-3. Escolha 8–120 planetas, 2–12 setores (mínimo dois planetas por setor), uma das sete topologias ou escolha aleatória. Ajuste o espaçamento, as highways (a topologia paralela exige duas), os custos, densidade, flancos e redundância. Densidade local controla ligações extras, não é uma porcentagem de todas as ligações possíveis. Pesos dos setores distribuem o total definido. Configure a contagem de pontos de trânsito, asteroides, nebulosas, estações e wormholes. O total máximo é 300 nós, além do limite de 1500 rotas no importador.
-4. Escolha 0–8 jogadores, quantidade inicial de planetas por jogador, capitais, nomes das facções, distribuição inicial e colônias neutras. Os territórios são atribuídos por proximidade ponderada às capitais com rodízio; igualdade de contagem não garante conectividade territorial ou equilíbrio militar/econômico.
-5. **Gerar e abrir no editor**. Use **Nova semente** para outra variante. A mesma configuração e semente reproduzem a mesma saída. Para recuperar uma configuração exportada, importe o JSON e use **Usar configuração do mapa atual**. A geração utiliza nomes de Star Wars, mas as coordenadas e ligações novas são fictícias; as quatro campanhas Legends mantêm a geografia aproximada anterior.
 
-## Editar e exportar
-Arraste nós, selecione uma rota para editar seu custo/tipo/nome, use Conectar nós ou + Wormhole para adicionar ligações, calcule percursos e simule bloqueios. Cruzamentos de linhas não são conexões. Use Exportar JSON para guardar o mapa e Importar JSON para recuperá-lo. Salvar localmente mantém um único mapa no armazenamento do navegador, quando disponível. Guarde os JSONs para preservar vários mapas. A biblioteca interna permanece intacta.
+Use **Gerar rápido** para modelos predefinidos ou **Configurar geração** para escolher catálogo, quantidade de planetas, setores, jogadores/Homeworlds, topologia, espaçamento, highways, densidade, flancos, custos, redundância, wormholes e elementos de trânsito. A mesma configuração e semente reproduzem a geração. Os nomes podem vir de catálogos Star Wars; coordenadas e ligações geradas são construções de cenário, não uma afirmação de geografia canônica exata.
 
-## Integração
-O formato é `xwsg-map-v1` (nodes/routes), com `generation` (opções e semente), `starts` (capitais), `homeworld` e `neutral_colony` opcionais. O backend deve interpretar esses campos, bem como custos, bloqueios, terreno e wormholes. O editor não executa combate, produção, logística ou efeitos de terreno. As highways são marcadas por `lane`; o custo configurado vale por trecho, inclusive nos pontos de trânsito, com mínimo de um turno por trecho. Os custos de rotas arriscadas divididas podem aumentar em relação à rota original. Colônias neutras são metadados, sem guarnições. Não há geração de frotas. A configuração registrada permite regenerar o mapa original, não reproduzir edições manuais posteriores (use o JSON para isso). O mapa procedural tem conectividade convencional garantida, e a opção de redundância evita desconexão pela remoção de um único nó. Balanceamento em partidas reais ainda necessário.
+## Validação da versão 3.5
 
-## Validação
-27 cenários de biblioteca carregados; galeria com 27 cartões; 24 combinações de topologia/semente com reprodução idêntica, contagem, conectividade sem wormholes, ausência de duplicatas e territórios iniciais verificados; cenário de 120 planetas e oito facções; exportação/importação de JSON com metadados; sem erros JavaScript nos testes. `test-results.json` contém os resultados das 24 combinações. `generator.js` contém o gerador utilizado e está embutido no HTML, não é necessário carregá-lo separadamente.
+A bateria atual registra **50/50 testes aprovados**, com 4 casos de rejeição esperada quando a quantidade de wormholes não pode ser distribuída sem usar Homeworlds. Foram verificados contagem de planetas, IDs, extremidades e duplicidade de rotas, auto-conexões, custos, conectividade convencional, quantidade de Homeworlds, wormholes e validação de pedidos impossíveis. Resultados detalhados em `test-results.json`.
 
-## Inspiração
-Galaxy Forge e Map Designer de Sins of a Solar Empire: Rebellion: https://wiki.sinsofasolarempire.com/index.php/Galaxy_Forge e https://forums.sinsofasolarempire.com/375280/a-comprehensive-guide-to-the-sins-map-designer . Implementação original adaptada ao XWSG; não utiliza o formato .galaxy de Sins.
+A validação foi executada diretamente sobre a função procedural embutida no HTML, em testes automatizados de lógica. Não equivale a um teste manual completo em navegadores/dispositivos.
+
+## Limitações
+
+O Galaxy Forge é um editor e gerador de mapas, não executa partidas, combate, economia, produção, logística ou descoberta de wormholes por jogador. Efeitos de terreno e regras estratégicas precisam ser implementados no motor de campanha. O JSON descreve o layout e seus metadados.
