@@ -540,7 +540,7 @@ function makeLegacyWargames(){
  ['Ryloth',55,455,'Sudoeste'],['Endor',260,455,'Oeste'],['Hoth',400,455,'Oeste'],['Haruun Kal',550,455,'Núcleo'],['Kuat',700,455,'Leste'],['Naboo',850,455,'Leste'],['Kamino',1000,455,'Leste'],
  ['Ord Mantell',165,610,'Sul'],['Ilum',330,610,'Sul'],['Geonosis',495,610,'Sul'],['Mustafar',660,610,'Sul'],['Tatooine',825,610,'Sul']
  ];
- const nodes=raw.map((p,i)=>({id:'wargames_legacy_'+i,name:p[0],x:p[1],y:p[2],region:p[3],type:'planet',owner:'neutral',note:'Sistema reproduzido a partir do mapa histórico anexado.',value:1}));
+ const nodes=raw.map((p,i)=>({id:'wargames_legacy_'+i,name:p[0],x:p[1],y:p[2],region:p[3],type:p[0]==='Death Star'?'station':'planet',owner:'neutral',note:'Sistema reproduzido a partir do mapa histórico anexado.',value:p[0]==='Death Star'?0:1}));
  const routes=[],add=(a,b)=>{if(a!==b&&!routes.some(r=>(r.a===a&&r.b===b)||(r.a===b&&r.b===a)))routes.push({a,b,cost:1,type:'normal'})};
  // Aproxima as adjacências entre células hexagonais da imagem; não inventa hipervias longas.
  const links=[[0,1],[1,2],[0,4],[1,5],[2,7],[3,4],[4,5],[5,6],[6,7],[7,8],[3,9],[4,10],[5,11],[6,12],[7,13],[8,14],[9,10],[10,11],[11,12],[12,13],[13,14],[14,15],[9,16],[10,17],[11,18],[12,19],[13,20],[14,21],[15,22],[16,17],[17,18],[18,19],[19,20],[20,21],[21,22],[17,23],[18,24],[19,25],[20,26],[21,27],[23,24],[24,25],[25,26],[26,27]];
