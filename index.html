@@ -433,6 +433,19 @@ $('createVariant').onclick=()=>{try{const key=variantPresetKey,source=PRESETS[ke
 $('variantPlanets').oninput=()=>{$('variantSummary').textContent=$('variantPlanets').value+' planetas · '+$('variantWormholes').value+' wormholes';};$('variantWormholes').oninput=()=>{$('variantSummary').textContent=$('variantPlanets').value+' planetas · '+$('variantWormholes').value+' wormholes';};
 // SOGE: reconstruções esquemáticas dos mapas oficiais de Sins of a Solar Empire II.
 // A topologia é aproximada a partir de descrições públicas; não substitui os arquivos .scenario originais.
+const SOGE_STAR_WARS_PLANETS=[
+ 'Coruscant','Corellia','Kuat','Alderaan','Chandrila','Brentaal IV','Fondor','Dantooine','Yavin IV','Tatooine',
+ 'Naboo','Mandalore','Kashyyyk','Mon Cala','Bothawui','Ryloth','Geonosis','Bespin','Hoth','Dagobah',
+ 'Endor','Sullust','Eriadu','Kessel','Nal Hutta','Nar Shaddaa','Ord Mantell','Rodia','Toydaria','Saleucami',
+ 'Felucia','Mygeeto','Mustafar','Kamino','Utapau','Lothal','Malastare','Garel','Jakku','Takodana',
+ 'Scarif','Jedha','Dathomir','Onderon','Taris','Byblos','Bilbringi','Sluis Van','Carida','Thyferra',
+ 'Rendili','Raxus','Cato Neimoidia','Muunilinst','Kijimi','Crait','Rishi','Concord Dawn','Wayland','Bastion'
+];
+function sogePlanetName(key,index){
+ let seed=0;for(const ch of key)seed=(seed*31+ch.charCodeAt(0))>>>0;
+ const start=seed%SOGE_STAR_WARS_PLANETS.length;
+ return SOGE_STAR_WARS_PLANETS[(start+index)%SOGE_STAR_WARS_PLANETS.length];
+}
 function buildSogeMap(meta){
  const [key,name,players,style,extra='']=meta;
  const count=key==='lithor'?23:Math.max(players*4+5,players===2?18:players===3?21:players===4?24:players===5?27:players===6?31:players===7?34:players===8?36:players===9?39:42);
@@ -451,7 +464,7 @@ function buildSogeMap(meta){
   if(style==='cross'){x=cx+Math.cos(angle)*(95+(local%5)*82);y=cy+Math.sin(angle)*(85+(local%5)*60)}
   x=Math.max(55,Math.min(985,x));y=Math.max(55,Math.min(685,y));
   const id='soge_'+key+'_'+i;
-  nodes.push({id,name:'Sistema '+(i+1),x:Math.round(x),y:Math.round(y),region:'Setor '+(sector+1),type:'planet',owner:'neutral',note:'',value:1});
+  nodes.push({id,name:sogePlanetName(key,i),x:Math.round(x),y:Math.round(y),region:'Setor '+(sector+1),type:'planet',owner:'neutral',note:'Planeta Star Wars · período da Guerra Civil Galáctica (0–4 ABY).',value:1});
   sectorNodes[sector].push(id);
  }
  sectorNodes.forEach(ids=>{for(let j=1;j<ids.length;j++)add(ids[j-1],ids[j]);if(ids.length>3)add(ids[0],ids[2]);if(ids.length>5)add(ids[2],ids[5])});
