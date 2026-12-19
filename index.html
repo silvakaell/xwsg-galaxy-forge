@@ -565,12 +565,21 @@ const rebGroups=Array.from({length:8},(_,i)=>({name:'Região '+(i+1),items:REB32
 const PC_SECTORS=Array.from({length:10},(_,i)=>({name:'Setor '+(i+1),items:Array.from({length:10},(_,j)=>'Sistema '+String(i*10+j+1).padStart(3,'0'))}));
 const WAR_COUNTS=[9,4,7,6,12,4];let warIndex=0;const WAR_GROUPS=WAR_COUNTS.map((count,i)=>({name:['América do Norte','América do Sul','Europa','África','Ásia','Oceania'][i],items:Array.from({length:count},()=> 'Território '+(++warIndex))}));
 const EAW_GROUPS=Array.from({length:7},(_,i)=>({name:'Teatro '+(i+1),items:Array.from({length:6},(_,j)=>'Planeta '+(i*6+j+1))}));
+// Substitui rótulos genéricos por mundos canônicos de Star Wars nos mapas de estratégia.
+const REFERENCE_PLANET_POOL=[...new Set([...(NAME_POOLS.galacticCivilWar||[]),...(NAME_POOLS.expanded||[])])];
+function assignStarWarsPlanetNames(groups,offset=0){
+ let n=offset;
+ return groups.map(group=>({...group,items:group.items.map(()=>REFERENCE_PLANET_POOL[n++%REFERENCE_PLANET_POOL.length])}));
+}
+const PC_SECTORS_NAMED=assignStarWarsPlanetNames(PC_SECTORS,0);
+const WAR_GROUPS_NAMED=assignStarWarsPlanetNames(WAR_GROUPS,37);
+const EAW_GROUPS_NAMED=assignStarWarsPlanetNames(EAW_GROUPS,79);
 const XWING_GROUPS=[{name:'Zona Rebelde',items:['Ponto de entrada Rebelde','Ponto de extração Rebelde','Objetivo Alfa','Objetivo Beta']},{name:'Zona Imperial',items:['Ponto de entrada Imperial','Ponto de extração Imperial','Objetivo Gamma','Objetivo Delta']}];
 const REFERENCE_MAPS=[
  makeReferenceMap('reb_board','Rebellion — Tabuleiro (32 sistemas)','Inspirado no tabuleiro: 32 sistemas em oito regiões de quatro; rotas regionais e algumas ligações estratégicas. Os nomes são uma seleção de sistemas Star Wars para compor o modelo.',2,rebGroups,'regions'),
- makeReferenceMap('reb_pc','Rebellion — PC (100 sistemas)','Inspirado na estrutura setorial do jogo de PC: dez setores de dez sistemas, com núcleos regionais e rotas de ligação. Modelagem compacta de 100 sistemas para o limite atual do Forge.',2,PC_SECTORS,'radial'),
- makeReferenceMap('war_global','WAR — Conquista Galáctica','Inspirado no WAR clássico: seis grandes regiões, territórios conectados, gargalos e rotas entre continentes.',2,WAR_GROUPS,'war'),
- makeReferenceMap('eaw_gc','Empire at War — Galactic Conquest','Inspirado nos mapas de Galactic Conquest: teatros regionais, planetas de produção, rotas de hiperespaço e frentes estratégicas.',2,EAW_GROUPS,'galactic'),
+ makeReferenceMap('reb_pc','Rebellion — PC (100 sistemas)','Inspirado na estrutura setorial do jogo de PC: dez setores de dez sistemas, com núcleos regionais e rotas de ligação. Modelagem compacta de 100 sistemas para o limite atual do Forge.',2,PC_SECTORS_NAMED,'radial'),
+ makeReferenceMap('war_global','WAR — Conquista Galáctica','Inspirado no WAR clássico: seis grandes regiões, territórios conectados, gargalos e rotas entre continentes.',2,WAR_GROUPS_NAMED,'war'),
+ makeReferenceMap('eaw_gc','Empire at War — Galactic Conquest','Inspirado nos mapas de Galactic Conquest: teatros regionais, planetas de produção, rotas de hiperespaço e frentes estratégicas.',2,EAW_GROUPS_NAMED,'galactic'),
  makeReferenceMap('xwing_asteroids','X-Wing — Campo de Asteroides','Cenário tático de miniaturas: duas zonas de implantação, objetivos centrais e obstáculos asteroides. Os pontos são referências de posicionamento, não planetas.',2,XWING_GROUPS,'regions',Array.from({length:10},(_,i)=>({name:'Asteroide '+(i+1),type:'asteroid',x:250+(i%5)*135,y:235+Math.floor(i/5)*240,note:'Obstáculo de cenário X-Wing.'}))),
  makeReferenceMap('xwing_debris','X-Wing — Corredor de Destroços','Cenário tático com zonas de entrada opostas, destroços e obstáculos no corredor de passagem.',2,XWING_GROUPS,'regions',Array.from({length:8},(_,i)=>({name:'Destroço '+(i+1),type:i%3===0?'station':'asteroid',x:210+(i%4)*205,y:250+Math.floor(i/4)*235,note:'Obstáculo/estrutura tática.'})))
 ];
