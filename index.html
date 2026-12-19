@@ -517,7 +517,7 @@ function makeReferenceMap(key,name,desc,players,groups,style,extras=[]){
  groups.forEach((g,gi)=>{const ids=[];g.items.forEach((item,j)=>{let x,y,angle=gi/groups.length*Math.PI*2-Math.PI/2;
   if(style==='radial'){const ring=gi%2?255:155,spread=(j-(g.items.length-1)/2)*38;x=cx+Math.cos(angle)*ring+Math.cos(angle+Math.PI/2)*spread;y=cy+Math.sin(angle)*ring+Math.sin(angle+Math.PI/2)*spread}
   else if(style==='regions'){const cols=4,rows=2, gx=gi%cols,gy=Math.floor(gi/cols);x=115+gx*270+(j%2)*95;y=135+gy*430+Math.floor(j/2)*115}
-  else if(style==='war'){const cols=3,rows=2,gx=gi%cols,gy=Math.floor(gi/cols);x=130+gx*390+(j%3-1)*65;y=145+gy*430+Math.floor(j/3)*135}
+  else if(style==='war'){const cols=3,gx=gi%cols,gy=Math.floor(gi/cols);x=70+gx*340+(j%3)*75;y=90+gy*360+Math.floor(j/3)*65}
   else if(style==='galactic'){const ring=gi<4?145:310,spread=(j-(g.items.length-1)/2)*27;x=cx+Math.cos(angle)*ring+Math.cos(angle+Math.PI/2)*spread;y=cy+Math.sin(angle)*ring+Math.sin(angle+Math.PI/2)*spread}
   else{x=cx+Math.cos(angle)*(130+(j%4)*75);y=cy+Math.sin(angle)*(100+(j%4)*55)}
   const id=key+'_'+gi+'_'+j;nodes.push({id,name:item,x:Math.round(x),y:Math.round(y),region:g.name,type:'planet',owner:'neutral',note:'',value:1});ids.push(id)
@@ -549,13 +549,13 @@ function makeLegacyWargames(){
 }
 const REB32=['Mon Calamari','Yavin','Felucia','Saleucami','Bothawui','Kashyyyk','Mandalore','Mynock','Tatooine','Naboo','Sullust','Ryloth','Corellia','Coruscant','Kuat','Fondor','Hoth','Dantooine','Endor','Ord Mantell','Geonosis','Mustafar','Dagobah','Utapau','Bespin','Kessel','Nal Hutta','Rodia','Eriadu','Mygeeto','Carida','Alderaan'];
 const rebGroups=Array.from({length:8},(_,i)=>({name:'Região '+(i+1),items:REB32.slice(i*4,i*4+4)}));
-const PC_SECTORS=Array.from({length:12},(_,i)=>({name:'Setor '+(i+1),items:Array.from({length:10},(_,j)=>'Sistema '+String(i*10+j+1).padStart(3,'0'))}));
-const WAR_GROUPS=Array.from({length:6},(_,i)=>({name:['América do Norte','América do Sul','Europa','África','Ásia','Oceania'][i],items:Array.from({length:7},(_,j)=>'Território '+(i*7+j+1))}));
+const PC_SECTORS=Array.from({length:10},(_,i)=>({name:'Setor '+(i+1),items:Array.from({length:10},(_,j)=>'Sistema '+String(i*10+j+1).padStart(3,'0'))}));
+const WAR_COUNTS=[9,4,7,6,12,4];let warIndex=0;const WAR_GROUPS=WAR_COUNTS.map((count,i)=>({name:['América do Norte','América do Sul','Europa','África','Ásia','Oceania'][i],items:Array.from({length:count},()=> 'Território '+(++warIndex))}));
 const EAW_GROUPS=Array.from({length:7},(_,i)=>({name:'Teatro '+(i+1),items:Array.from({length:6},(_,j)=>'Planeta '+(i*6+j+1))}));
 const XWING_GROUPS=[{name:'Zona Rebelde',items:['Ponto de entrada Rebelde','Ponto de extração Rebelde','Objetivo Alfa','Objetivo Beta']},{name:'Zona Imperial',items:['Ponto de entrada Imperial','Ponto de extração Imperial','Objetivo Gamma','Objetivo Delta']}];
 const REFERENCE_MAPS=[
  makeReferenceMap('reb_board','Rebellion — Tabuleiro (32 sistemas)','Inspirado no tabuleiro: 32 sistemas em oito regiões de quatro; rotas regionais e algumas ligações estratégicas. Os nomes são uma seleção de sistemas Star Wars para compor o modelo.',2,rebGroups,'regions'),
- makeReferenceMap('reb_pc','Rebellion — PC (120 sistemas)','Inspirado na estrutura setorial do jogo de PC: doze setores de dez sistemas, com núcleos regionais e rotas de ligação. Limite adaptado ao máximo atual do Forge.',2,PC_SECTORS,'radial'),
+ makeReferenceMap('reb_pc','Rebellion — PC (120 sistemas)','Inspirado na estrutura setorial do jogo de PC: dez setores de dez sistemas (configuração pequena), com núcleos regionais e rotas de ligação. As configurações maiores de 15 e 20 setores excedem o limite atual do Forge.',2,PC_SECTORS,'radial'),
  makeReferenceMap('war_global','WAR — Conquista Galáctica','Inspirado no WAR clássico: seis grandes regiões, territórios conectados, gargalos e rotas entre continentes.',2,WAR_GROUPS,'war'),
  makeReferenceMap('eaw_gc','Empire at War — Galactic Conquest','Inspirado nos mapas de Galactic Conquest: teatros regionais, planetas de produção, rotas de hiperespaço e frentes estratégicas.',2,EAW_GROUPS,'galactic'),
  makeReferenceMap('xwing_asteroids','X-Wing — Campo de Asteroides','Cenário tático de miniaturas: duas zonas de implantação, objetivos centrais e obstáculos asteroides. Os pontos são referências de posicionamento, não planetas.',2,XWING_GROUPS,'regions',Array.from({length:10},(_,i)=>({name:'Asteroide '+(i+1),type:'asteroid',x:250+(i%5)*135,y:235+Math.floor(i/5)*240,note:'Obstáculo de cenário X-Wing.'}))),
