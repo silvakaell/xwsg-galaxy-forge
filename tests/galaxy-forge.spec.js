@@ -1092,19 +1092,19 @@ async function rightClickMapCoordinates(page, x, y) {
   // Dispatch the browser contextmenu event at a real SVG client coordinate.
   // This keeps the test focused on the editor's context-menu behavior and
   // avoids OS/browser right-click handling differences in headless runners.
-  await page.locator('#svg').dispatchEvent('contextmenu', async (svg, point) => {
+  await page.locator('#svg').evaluate((svg, point) => {
     const p = svg.createSVGPoint();
     p.x = point.x;
     p.y = point.y;
     const screen = p.matrixTransform(svg.getScreenCTM());
-    return {
+    svg.dispatchEvent(new MouseEvent('contextmenu', {
       bubbles: true,
       cancelable: true,
       clientX: screen.x,
       clientY: screen.y,
       button: 2,
       buttons: 2
-    };
+    }));
   }, { x, y });
 }
 
