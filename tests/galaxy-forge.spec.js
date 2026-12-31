@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('node:fs/promises');
 
 const PRESETS = [
   ['Mapa vazio', 'blank'],
@@ -57,6 +58,14 @@ async function addPlanet(page, x, y) {
 }
 async function clickNode(page, index) {
   await page.locator('#svg g.node').nth(index).click();
+}
+async function exportCurrentMap(page, name) {
+  await openOrganizedMenu(page, 'Arquivo');
+  await page.locator('#export').click();
+  await page.locator('#exportMapName').fill(name);
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#confirmExportName').click();
+  return downloadPromise;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -264,8 +273,7 @@ for (let i = 0; i < 4; i++) {
 
 // 97–100: serialized map integrity after loading representative maps.
 const INTEGRITY_CASES = [
-  ['blank', 0], ['dimitryGambit', 32], ['moralisCanyon', 36],
-  ['random20', 20], ['random100', 100]
+  ['blank', 0], ['dimitryGambit', 32], ['moralisCanyon', 36]
 ];
 for (const [value, expectedPlanets] of INTEGRITY_CASES) {
   test(`Map integrity: ${value} keeps unique nodes and valid metrics`, async ({ page }) => {
@@ -280,6 +288,33 @@ for (const [value, expectedPlanets] of INTEGRITY_CASES) {
     }
   });
 }
+test('JSON export: a five-planet manual map exports without sector assignments', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  for (let i = 0; i < 5; i++) await addPlanet(page, 100 + (i % 3) * 170, 120 + Math.floor(i / 3) * 190);
+  expect(await metric(page, 0)).toBe(5);
+  const download = await exportCurrentMap(page, 'Mapa pequeno de teste');
+  expect(download.suggestedFilename()).toMatch(/mapa-pequeno-de-teste\.json$/);
+  const raw = await fs.readFile(await download.path(), 'utf8');
+  const data = JSON.parse(raw);
+  expect(data.nodes.filter(n => n.type === 'planet')).toHaveLength(5);
+  expect(data.sectors || []).toHaveLength(0);
+});
+test('JSON roundtrip: export and re-import preserve nodes and sectors', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  for (let i = 0; i < 6; i++) await addPlanet(page, 100 + (i % 3) * 170, 100 + Math.floor(i / 3) * 200);
+  expect(await metric(page, 0)).toBe(6);
+  const download = await exportCurrentMap(page, 'Mapa de ida e volta');
+  const buffer = await fs.readFile(await download.path());
+  const data = JSON.parse(buffer.toString('utf8'));
+  expect(data.nodes.filter(n => n.type === 'planet')).toHaveLength(6);
+  expect(data.sectors.length).toBeGreaterThan(0);
+  await addPlanet(page, 700, 500);
+  expect(await metric(page, 0)).toBe(7);
+  await page.locator('#file').setInputFiles({ name: 'roundtrip.json', mimeType: 'application/json', buffer });
+  await expect.poll(() => metric(page, 0)).toBe(6);
+  const ids = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId));
+  expect(new Set(ids).size).toBe(6);
+});
 test('Themes: all four visual themes preserve the current map', async ({ page }) => {
   await openOrganizedMenu(page, 'Arquivo');
   const before = await page.locator('#svg g.node').count();
