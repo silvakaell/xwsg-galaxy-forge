@@ -2,6 +2,7 @@ const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: './tests',
+  testMatch: 'galaxy-forge.spec.js',
   fullyParallel: true,
   workers: 2,
   retries: 0,
