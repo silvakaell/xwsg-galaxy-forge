@@ -1348,3 +1348,474 @@ test('91 Group clipboard: clearing selection does not delete copied map data', a
   expect(exported.nodes).toHaveLength(3);
   expect(exported.routes).toHaveLength(2);
 });
+
+
+// 92–101: deeper structural checks for generation, graph integrity and editing history.
+test('92 Generator determinism: identical options and seed reproduce the same map', async ({ page }) => {
+  const generate = async () => {
+    await page.locator('#generateBtn').click();
+    await page.locator('#gName').fill('Teste determinístico');
+    await page.locator('#gCount').fill('24');
+    await page.locator('#gGroups').fill('4');
+    await page.locator('#gPlayers').fill('3');
+    await page.locator('#gLayout').selectOption('radial');
+    await page.locator('#gSeed').fill('987654');
+    await page.locator('#gWorm').fill('2');
+    await page.locator('#doGenerate').click();
+    await expect(page.locator('#generator')).toBeHidden();
+    return await readExportedMap(page, 'geracao deterministica');
+  };
+  const first = await generate();
+  await expect(page.locator('#svg g.node')).not.toHaveCount(0);
+  const second = await generate();
+  const normalize = map => ({
+    nodes: map.nodes.map(n => [n.id, n.name, n.x, n.y, n.type, !!n.homeworld]).sort((a,b) => a[0].localeCompare(b[0])),
+    routes: map.routes.map(r => [r.a, r.b, r.cost, r.type, r.lane || null].sort()).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  });
+  expect(normalize(second)).toEqual(normalize(first));
+});
+
+test('93 Generator topology: generated map is a single connected component', async ({ page }) => {
+  await page.locator('#generateBtn').click();
+  await page.locator('#gCount').fill('28');
+  await page.locator('#gGroups').fill('5');
+  await page.locator('#gPlayers').fill('3');
+  await page.locator('#gLayout').selectOption('mesh');
+  await page.locator('#gSeed').fill('24680');
+  await page.locator('#doGenerate').click();
+  const map = await readExportedMap(page, 'rede gerada conectada');
+  expect(await graphComponents(map)).toBe(1);
+  expect(map.nodes.filter(n => n.type === 'planet')).toHaveLength(28);
+});
+
+test('94 Homeworld allocation: generator creates one distinct capital per player', async ({ page }) => {
+  await page.locator('#generateBtn').click();
+  await page.locator('#gCount').fill('24');
+  await page.locator('#gGroups').fill('4');
+  await page.locator('#gPlayers').fill('4');
+  await page.locator('#gSeed').fill('123456');
+  await page.locator('#doGenerate').click();
+  const map = await readExportedMap(page, 'homeworlds por jogador');
+  const planets = map.nodes.filter(n => n.type === 'planet');
+  const homeworlds = planets.filter(n => n.homeworld);
+  expect(homeworlds).toHaveLength(4);
+  expect(new Set(homeworlds.map(n => n.id)).size).toBe(4);
+  expect(map.nodes.filter(n => n.homeworld && n.type !== 'planet')).toHaveLength(0);
+});
+
+test('95 Wormhole structure: generated pairs never reuse endpoints or homeworlds', async ({ page }) => {
+  await page.locator('#generateBtn').click();
+  await page.locator('#gCount').fill('32');
+  await page.locator('#gGroups').fill('5');
+  await page.locator('#gPlayers').fill('4');
+  await page.locator('#gWorm').fill('3');
+  await page.locator('#gSeed').fill('654321');
+  await page.locator('#doGenerate').click();
+  const map = await readExportedMap(page, 'pares wormhole');
+  const wormholes = map.routes.filter(r => r.type === 'wormhole');
+  const used = new Set();
+  expect(wormholes).toHaveLength(3);
+  for (const route of wormholes) {
+    const a = map.nodes.find(n => n.id === route.a);
+    const b = map.nodes.find(n => n.id === route.b);
+    expect(a && b).toBeTruthy();
+    expect(a.type).toBe('planet');
+    expect(b.type).toBe('planet');
+    expect(a.homeworld).not.toBeTruthy();
+    expect(b.homeworld).not.toBeTruthy();
+    expect(used.has(route.a)).toBeFalsy();
+    expect(used.has(route.b)).toBeFalsy();
+    used.add(route.a);
+    used.add(route.b);
+  }
+});
+
+test('96 Generated graph integrity: no self-routes, duplicate edges or dangling endpoints', async ({ page }) => {
+  await page.locator('#generateBtn').click();
+  await page.locator('#gCount').fill('36');
+  await page.locator('#gGroups').fill('6');
+  await page.locator('#gPlayers').fill('3');
+  await page.locator('#gSeed').fill('112233');
+  await page.locator('#doGenerate').click();
+  const map = await readExportedMap(page, 'integridade da rede gerada');
+  const ids = new Set(map.nodes.map(n => n.id));
+  const edges = new Set();
+  expect(ids.size).toBe(map.nodes.length);
+  for (const route of map.routes) {
+    expect(ids.has(route.a)).toBeTruthy();
+    expect(ids.has(route.b)).toBeTruthy();
+    expect(route.a).not.toBe(route.b);
+    const key = [route.a, route.b].sort().join('|');
+    expect(edges.has(key)).toBeFalsy();
+    edges.add(key);
+  }
+});
+
+test('97 JSON roundtrip: non-planet node types and route metadata survive import/export', async ({ page }) => {
+  const fixture = smallMap([
+    { id: 'p1', name: 'Planeta Um', x: 100, y: 100, type: 'planet', owner: 'neutral', value: 2, note: 'capital regional' },
+    { id: 'd1', name: 'Espaço Vazio', x: 260, y: 100, type: 'deep', owner: 'neutral', value: 0 },
+    { id: 'n1', name: 'Nebulosa', x: 420, y: 100, type: 'nebula', owner: 'neutral', value: 0 },
+    { id: 'a1', name: 'Cinturão', x: 580, y: 100, type: 'asteroid', owner: 'neutral', value: 0 },
+    { id: 's1', name: 'Estação', x: 740, y: 100, type: 'station', owner: 'neutral', value: 0 }
+  ], [
+    { a: 'p1', b: 'd1', cost: 2, type: 'normal', lane: 'Hydian Way' },
+    { a: 'd1', b: 'n1', cost: 1, type: 'risky' },
+    { a: 'n1', b: 'a1', cost: 3, type: 'normal' },
+    { a: 'a1', b: 's1', cost: 1, type: 'normal' }
+  ]);
+  await uploadMapFixture(page, fixture, 'tipos-de-nos.json');
+  const exported = await readExportedMap(page, 'tipos de nos');
+  expect(exported.nodes.map(n => [n.id, n.type]).sort()).toEqual(fixture.nodes.map(n => [n.id, n.type]).sort());
+  expect(exported.routes.map(r => [r.a, r.b, r.cost, r.type, r.lane || null])).toEqual(
+    fixture.routes.map(r => [r.a, r.b, r.cost, r.type, r.lane || null])
+  );
+});
+
+test('98 Random elements: adding objects preserves all original nodes and routes', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await readExportedMap(page, 'antes dos elementos');
+  await clickOrganizedControl(page, 'Editar', '#openElementsMenu');
+  await page.locator('#randomDeepCount').fill('1');
+  await page.locator('#randomNebulaCount').fill('1');
+  await page.locator('#randomAsteroidCount').fill('1');
+  await page.locator('#randomStationCount').fill('1');
+  await page.locator('#addRandomElements').click();
+  const after = await readExportedMap(page, 'depois dos elementos');
+  const afterIds = new Set(after.nodes.map(n => n.id));
+  for (const node of before.nodes) expect(afterIds.has(node.id)).toBeTruthy();
+  const edgeKey = r => [r.a, r.b].sort().join('|') + ':' + r.type + ':' + r.cost;
+  const afterEdges = new Set(after.routes.map(edgeKey));
+  for (const route of before.routes) expect(afterEdges.has(edgeKey(route))).toBeTruthy();
+  for (const type of ['deep', 'nebula', 'asteroid', 'station']) {
+    expect(after.nodes.filter(n => n.type === type).length).toBe(before.nodes.filter(n => n.type === type).length + 1);
+  }
+});
+
+test('99 Empty-node cleanup: deleting a transit point reconnects its neighbors', async ({ page }) => {
+  const fixture = smallMap([
+    { id: 'left', name: 'Left', x: 100, y: 100, type: 'planet', owner: 'neutral', value: 1 },
+    { id: 'gap', name: 'Gap', x: 300, y: 100, type: 'deep', owner: 'neutral', value: 0 },
+    { id: 'right', name: 'Right', x: 500, y: 100, type: 'planet', owner: 'neutral', value: 1 }
+  ], [{ a: 'left', b: 'gap', cost: 1, type: 'normal' }, { a: 'gap', b: 'right', cost: 1, type: 'normal' }]);
+  await uploadMapFixture(page, fixture, 'limpeza-espaco-vazio.json');
+  await clickOrganizedControl(page, 'Editar', '#deleteEmpty');
+  const map = await readExportedMap(page, 'apos excluir espaco vazio');
+  expect(map.nodes.map(n => n.id).sort()).toEqual(['left', 'right']);
+  expect(map.routes.some(r => [r.a, r.b].includes('left') && [r.a, r.b].includes('right'))).toBeTruthy();
+});
+
+test('100 History integrity: undo restores deleted transit node and original edges', async ({ page }) => {
+  const fixture = smallMap([
+    { id: 'left', name: 'Left', x: 100, y: 100, type: 'planet', owner: 'neutral', value: 1 },
+    { id: 'gap', name: 'Gap', x: 300, y: 100, type: 'deep', owner: 'neutral', value: 0 },
+    { id: 'right', name: 'Right', x: 500, y: 100, type: 'planet', owner: 'neutral', value: 1 }
+  ], [{ a: 'left', b: 'gap', cost: 2, type: 'normal' }, { a: 'gap', b: 'right', cost: 3, type: 'risky' }]);
+  await uploadMapFixture(page, fixture, 'undo-espaco-vazio.json');
+  await clickOrganizedControl(page, 'Editar', '#deleteEmpty');
+  await expect(page.locator('#svg g.node')).toHaveCount(2);
+  await page.locator('#undo').click();
+  const restored = await readExportedMap(page, 'espaco vazio restaurado');
+  expect(restored.nodes.map(n => n.id).sort()).toEqual(['gap', 'left', 'right']);
+  expect(restored.routes.map(r => [r.a, r.b, r.cost, r.type])).toEqual([
+    ['left', 'gap', 2, 'normal'],
+    ['gap', 'right', 3, 'risky']
+  ]);
+});
+
+test('101 Variant structure: resized variant keeps valid routes and requested wormhole count', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickOrganizedControl(page, 'Mapa', '#createVariantOpen');
+  await page.locator('#variantPlanets').fill('40');
+  await page.locator('#variantWormholes').fill('2');
+  await page.locator('#variantRouteChanges').fill('1');
+  await page.locator('#variantPlanetChanges').fill('1');
+  await page.locator('#createVariant').click();
+  const map = await readExportedMap(page, 'variante ampliada');
+  expect(map.nodes.filter(n => n.type === 'planet')).toHaveLength(40);
+  expect(map.routes.filter(r => r.type === 'wormhole')).toHaveLength(2);
+  const ids = new Set(map.nodes.map(n => n.id));
+  for (const route of map.routes) {
+    expect(ids.has(route.a)).toBeTruthy();
+    expect(ids.has(route.b)).toBeTruthy();
+    expect(route.a).not.toBe(route.b);
+  }
+});
+
+// 102–131: Organized menus, dialogs, generator controls and visible actions.
+test('102 Menu Arquivo: all file controls are reachable inside the menu', async ({ page }) => {
+  await openOrganizedMenu(page, 'Arquivo');
+  for (const selector of ['#export', '#import', '#save', '#load', '#themeSelect']) {
+    await expect(page.locator(selector)).toBeVisible();
+  }
+});
+
+test('103 Menu Mapa: preset, load, gallery and variant controls are reachable', async ({ page }) => {
+  await openOrganizedMenu(page, 'Mapa');
+  for (const selector of ['#preset', '#reset', '#galleryBtn', '#createVariantOpen']) {
+    await expect(page.locator(selector)).toBeVisible();
+  }
+});
+
+test('104 Menu Gerar: quick generation and procedural setup controls are reachable', async ({ page }) => {
+  await openOrganizedMenu(page, 'Gerar');
+  for (const selector of ['#quickPreset', '#quickEra', '#quickGenerate', '#generateBtn']) {
+    await expect(page.locator(selector)).toBeVisible();
+  }
+});
+
+test('105 Menu Editar: cleanup, elements and wormhole controls are reachable', async ({ page }) => {
+  await openOrganizedMenu(page, 'Editar');
+  for (const selector of ['#deleteEmpty', '#deleteIsolated', '#openElementsMenu', '#randomWormholes', '#addRandomWormholes', '#wormholeCount', '#untangleBtn']) {
+    await expect(page.locator(selector)).toBeVisible();
+  }
+});
+
+test('106 Menu Visualizar: layer, navigation, selection and export controls are reachable', async ({ page }) => {
+  await openOrganizedMenu(page, 'Visualizar');
+  for (const selector of ['#planetOnlyView', '#toggleWormholes', '#zoomIn', '#zoomOut', '#fit', '#gridToggle', '#sectorToggle', '#editSectors', '#measureMode', '#groupTools', '#iconExport', '#labels', '#lanes', '#findPlanet']) {
+    await expect(page.locator(selector)).toBeVisible();
+  }
+});
+
+test('107 Menu Analisar: connectivity action is reachable', async ({ page }) => {
+  await openOrganizedMenu(page, 'Analisar');
+  await expect(page.locator('#connectivityBtn')).toBeVisible();
+});
+
+test('108 Organized menu: clicking an open menu heading closes it', async ({ page }) => {
+  const summary = page.locator('.ux-menu > summary').filter({ hasText: /^Visualizar$/ });
+  const details = summary.locator('xpath=..');
+  await openOrganizedMenu(page, 'Visualizar');
+  await expect(details).toHaveAttribute('open', '');
+  await summary.click();
+  await expect.poll(() => details.evaluate(el => el.open)).toBe(false);
+});
+
+test('109 Legacy mode: Organized menu bar disappears and original controls return', async ({ page }) => {
+  await page.locator('#uxMode').selectOption('legacy');
+  await expect(page.locator('body')).toHaveClass(/ux-legacy/);
+  await expect(page.locator('.ux-menubar')).toHaveCount(0);
+  await expect(page.locator('#preset')).toBeVisible();
+  await expect(page.locator('#quickGenerate')).toBeVisible();
+  await expect(page.locator('#tools')).toBeVisible();
+});
+
+test('110 Theme control: selecting a faction theme updates the document theme', async ({ page }) => {
+  await openOrganizedMenu(page, 'Arquivo');
+  await page.locator('#themeSelect').selectOption('rebel');
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'rebel');
+  await page.locator('#themeSelect').selectOption('imperial');
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'imperial');
+});
+
+test('111 JSON export dialog: cancel closes without downloading', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await clickOrganizedControl(page, 'Arquivo', '#export');
+  await expect(page.locator('#exportNameDialog')).toBeVisible();
+  await page.locator('#cancelExportName').click();
+  await expect(page.locator('#exportNameDialog')).toBeHidden();
+});
+
+test('112 JSON export dialog: empty map name is rejected and dialog remains open', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await clickOrganizedControl(page, 'Arquivo', '#export');
+  await page.locator('#exportMapName').fill('   ');
+  await page.locator('#confirmExportName').click();
+  await expect(page.locator('#exportNameDialog')).toBeVisible();
+  await expect(page.locator('#status')).toContainText(/Digite um nome para o mapa/i);
+});
+
+test('113 JSON export dialog: valid name produces a correctly named download', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await clickOrganizedControl(page, 'Arquivo', '#export');
+  await page.locator('#exportMapName').fill('Teste Menu Arquivo');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#confirmExportName').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('teste-menu-arquivo.json');
+  await expect(page.locator('#exportNameDialog')).toBeHidden();
+});
+
+test('114 Elements dialog: opens from Editar and closes without changing the map', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await clickOrganizedControl(page, 'Editar', '#openElementsMenu');
+  await expect(page.locator('#elementsMenu')).toBeVisible();
+  await page.locator('#closeElementsMenu').click();
+  await expect(page.locator('#elementsMenu')).toBeHidden();
+  await expect(page.locator('#svg g.node')).toHaveCount(0);
+});
+
+test('115 Elements dialog: random additions create each requested object type', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await clickOrganizedControl(page, 'Editar', '#openElementsMenu');
+  await page.locator('#randomDeepCount').fill('1');
+  await page.locator('#randomNebulaCount').fill('1');
+  await page.locator('#randomAsteroidCount').fill('1');
+  await page.locator('#randomStationCount').fill('1');
+  await page.locator('#addRandomElements').click();
+  await expect(page.locator('#elementsMenu')).toBeHidden();
+  const map = await readExportedMap(page, 'elementos aleatorios por menu');
+  for (const type of ['deep', 'nebula', 'asteroid', 'station']) {
+    expect(map.nodes.filter(n => n.type === type)).toHaveLength(1);
+  }
+});
+
+test('116 Elements dialog: zero quantities do not mutate the map', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await clickOrganizedControl(page, 'Editar', '#openElementsMenu');
+  await page.locator('#addRandomElements').click();
+  await expect(page.locator('#status')).toContainText(/Informe uma quantidade maior que zero/i);
+  await expect(page.locator('#elementsMenu')).toBeVisible();
+  await expect(page.locator('#svg g.node')).toHaveCount(0);
+});
+
+test('117 Gallery dialog: opens with campaign cards and closes cleanly', async ({ page }) => {
+  await clickOrganizedControl(page, 'Mapa', '#galleryBtn');
+  await expect(page.locator('#gallery')).toBeVisible();
+  await expect(page.locator('#galleryGrid button').first()).toBeVisible();
+  expect(await page.locator('#galleryGrid button').count()).toBeGreaterThan(10);
+  await page.locator('#closeGallery').click();
+  await expect(page.locator('#gallery')).toBeHidden();
+});
+
+test('118 Gallery selection: choosing a campaign opens its variant settings', async ({ page }) => {
+  await clickOrganizedControl(page, 'Mapa', '#galleryBtn');
+  const firstCard = page.locator('#galleryGrid button').first();
+  await expect(firstCard).toBeVisible();
+  await firstCard.click();
+  await expect(page.locator('#variantDialog')).toBeVisible();
+  await expect(page.locator('#variantTitle')).not.toBeEmpty();
+});
+
+test('119 Current-map variant: dialog reflects the loaded map size', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickOrganizedControl(page, 'Mapa', '#createVariantOpen');
+  await expect(page.locator('#variantDialog')).toBeVisible();
+  await expect(page.locator('#variantPlanets')).toHaveValue('32');
+  await expect(page.locator('#variantSummary')).toContainText('32 planetas');
+});
+
+test('120 Variant settings: changing size updates the visible summary', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickOrganizedControl(page, 'Mapa', '#createVariantOpen');
+  await page.locator('#variantPlanets').fill('40');
+  await expect(page.locator('#variantSummary')).toContainText('40 planetas');
+  await page.locator('#variantWormholes').fill('2');
+  await expect(page.locator('#variantSummary')).toContainText('2 wormholes');
+});
+
+test('121 Variant dialog: close button dismisses the dialog without changing the map', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await page.locator('#svg g.node').count();
+  await clickOrganizedControl(page, 'Mapa', '#createVariantOpen');
+  await page.locator('#closeVariant').click();
+  await expect(page.locator('#variantDialog')).toBeHidden();
+  await expect(page.locator('#svg g.node')).toHaveCount(before);
+});
+
+test('122 Generator dialog: opens and closes without replacing the current map', async ({ page }) => {
+  const before = await page.locator('#svg g.node').count();
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await expect(page.locator('#generator')).toBeVisible();
+  await page.locator('#closeGen').click();
+  await expect(page.locator('#generator')).toBeHidden();
+  await expect(page.locator('#svg g.node')).toHaveCount(before);
+});
+
+test('123 Generator templates: balanced template fills its expected campaign settings', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await page.locator('[data-template="balanced"]').click();
+  await expect(page.locator('#gName')).toHaveValue('Campanha equilibrada');
+  await expect(page.locator('#gCount')).toHaveValue('48');
+  await expect(page.locator('#gGroups')).toHaveValue('6');
+  await expect(page.locator('#gLayout')).toHaveValue('double');
+  await expect(page.locator('#gWorm')).toHaveValue('1');
+});
+
+test('124 Generator templates: large campaign template selects the maximum map size', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await page.locator('[data-template="large"]').click();
+  await expect(page.locator('#gName')).toHaveValue('Grande campanha');
+  await expect(page.locator('#gCount')).toHaveValue('120');
+  await expect(page.locator('#gPlayers')).toHaveValue('2');
+  await expect(page.locator('#gLayout')).toHaveValue('radial');
+});
+
+test('125 Generator seed control: new seed changes the configured seed value', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await page.locator('#gSeed').fill('42');
+  await page.locator('#newSeed').click();
+  await expect.poll(() => page.locator('#gSeed').inputValue()).not.toBe('42');
+  const seed = Number(await page.locator('#gSeed').inputValue());
+  expect(Number.isInteger(seed) && seed >= 0 && seed <= 4294967295).toBeTruthy();
+});
+
+test('126 Generator sliders: changing density updates its percentage output', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await page.locator('#gDensity').fill('72');
+  await expect(page.locator('#densityOut')).toHaveText('72%');
+  await page.locator('#gFlanks').fill('18');
+  await expect(page.locator('#flankOut')).toHaveText('18%');
+  await page.locator('#gSpread').fill('130');
+  await expect(page.locator('#spreadOut')).toHaveText('130%');
+});
+
+test('127 Generator validation: invalid planet count is blocked by form constraints', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await page.locator('#gCount').fill('7');
+  const valid = await page.locator('#gCount').evaluate(el => el.checkValidity());
+  expect(valid).toBeFalsy();
+  await page.locator('#doGenerate').click();
+  await expect(page.locator('#generator')).toBeVisible();
+  await expect(page.locator('#svg g.node')).toHaveCount(32);
+});
+
+test('128 Generator submit: valid custom configuration opens a connected 24-planet map', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await page.locator('#gName').fill('Campanha de validação');
+  await page.locator('#gCount').fill('24');
+  await page.locator('#gGroups').fill('4');
+  await page.locator('#gPlayers').fill('3');
+  await page.locator('#gLayout').selectOption('crossed');
+  await page.locator('#gSeed').fill('778899');
+  await page.locator('#doGenerate').click();
+  await expect(page.locator('#generator')).toBeHidden();
+  await expect(page.locator('#svg g.node')).toHaveCount(24);
+  const map = await readExportedMap(page, 'campanha customizada');
+  expect(map.nodes.filter(n => n.type === 'planet')).toHaveLength(24);
+  expect(await graphComponents(map)).toBe(1);
+  await expect(page.locator('#status')).toContainText(/Mapa gerado/i);
+});
+
+test('129 Quick generation: selected crossed-40 preset creates exactly 40 planets', async ({ page }) => {
+  await openOrganizedMenu(page, 'Gerar');
+  await page.locator('#quickPreset').selectOption('crossed40');
+  await page.locator('#quickEra').selectOption('galacticCivilWar');
+  await page.locator('#quickGenerate').click();
+  await expect.poll(() => metric(page, 0)).toBe(40);
+  await expect(page.locator('#status')).toContainText(/Geração rápida concluída/i);
+  const map = await readExportedMap(page, 'geracao rapida');
+  expect(await graphComponents(map)).toBe(1);
+});
+
+test('130 Connectivity analysis: connected Dimitry Gambit is approved without mutation', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await readExportedMap(page, 'antes da analise de conectividade');
+  await clickOrganizedControl(page, 'Analisar', '#connectivityBtn');
+  await expect(page.locator('#status')).toContainText(/Teste de conectividade/i);
+  await expect(page.locator('#analysis')).toContainText(/APROVADO/i);
+  const after = await readExportedMap(page, 'depois da analise de conectividade');
+  expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('131 Untangle action: reorganizes a map without losing nodes or route endpoints', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await readExportedMap(page, 'antes do untangle');
+  await clickOrganizedControl(page, 'Editar', '#untangleBtn');
+  const after = await readExportedMap(page, 'depois do untangle');
+  expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
+  const endpoints = routes => routes.map(r => [r.a, r.b, r.type].sort().join('|')).sort();
+  expect(endpoints(after.routes)).toEqual(endpoints(before.routes));
+});
