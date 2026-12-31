@@ -104,13 +104,18 @@ test('07 Random map: generates exactly 40 planets', async ({ page }) => {
 
 // 8–12: core map editing and navigation.
 test('08 Toolbar: zoom, fit and grid controls respond', async ({ page }) => {
+  if (await page.locator('#variantDialog').isVisible().catch(() => false)) {
+    await page.locator('#loadOriginalVariant').click();
+    await expect(page.locator('#variantDialog')).toBeHidden();
+  }
+  await openOrganizedMenu(page, 'Visualizar');
   const before = await page.locator('#svg').getAttribute('viewBox');
   await page.locator('#zoomIn').click();
   expect(await page.locator('#svg').getAttribute('viewBox')).not.toBe(before);
   await page.locator('#fit').click({ force: true });
   expect(await page.locator('#svg').getAttribute('viewBox')).toBeTruthy();
   const gridBefore = await page.locator('#svg line').count();
-  await page.locator('#gridToggle').click();
+  await page.locator('#gridToggle').click({ force: true });
   expect(await page.locator('#svg line').count()).not.toBe(gridBefore);
 });
 test('09 Manual construction: add a planet to a blank map', async ({ page }) => {
@@ -170,7 +175,7 @@ test('14 Precision: node locks reset after loading another map', async ({ page }
   await loadPreset(page, 'dimitryGambit');
   const originalId = await page.locator('#svg g.node').first().getAttribute('data-node-id');
   await clickNode(page, 0);
-  await page.locator('.organized-precision button').filter({ hasText: 'Bloquear seleção' }).click();
+  await page.getByRole('button', { name: 'Bloquear seleção', exact: true }).click();
   await loadPreset(page, 'corredores');
   const ids = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId));
   expect(ids).toContain(originalId);
