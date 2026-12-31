@@ -9,6 +9,13 @@ async function openOrganizedMenu(page, name) {
   const summary = page.locator('.ux-menubar .ux-menu > summary').getByText(name, { exact: true });
   await expect(summary, `O menu Organized "${name}" deve existir`).toHaveCount(1);
   const details = summary.locator('xpath=..');
+  const openMenus = page.locator('.ux-menubar .ux-menu[open]');
+  const count = await openMenus.count();
+  for (let i = 0; i < count; i++) {
+    const menu = openMenus.nth(i);
+    const isTarget = await menu.evaluate((el, target) => el === target, await details.elementHandle());
+    if (!isTarget) await menu.locator(':scope > summary').click();
+  }
   if (!(await details.evaluate(el => el.open))) await summary.click();
   await expect.poll(() => details.evaluate(el => el.open)).toBe(true);
 }
@@ -53,6 +60,11 @@ async function loadPreset(page, value) {
   } else {
     await page.waitForFunction(() => document.querySelectorAll('#svg g.node').length > 0, null, { timeout: 15000 });
   }
+  const mapMenu = page.locator('.ux-menubar .ux-menu').filter({ has: page.locator('.ux-menubar .ux-menu > summary').getByText('Mapa', { exact: true }) }).first();
+  if (await mapMenu.evaluate(el => el.open).catch(() => false)) {
+    await mapMenu.locator(':scope > summary').click();
+    await expect.poll(() => mapMenu.evaluate(el => el.open)).toBe(false);
+  }
 }
 async function metric(page, index) {
   return Number((await page.locator('#metrics .metric').nth(index).locator('b').textContent()).trim());
@@ -81,6 +93,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#svg')).toBeVisible();
   await openOrganizedMenu(page, 'Mapa');
   await expect(page.locator('#preset')).toBeVisible();
+  const mapMenu = page.locator('.ux-menubar .ux-menu').filter({ has: page.locator('.ux-menubar .ux-menu > summary').getByText('Mapa', { exact: true }) }).first();
+  await mapMenu.locator(':scope > summary').click();
+  await expect.poll(() => mapMenu.evaluate(el => el.open)).toBe(false);
 });
 test.afterEach(async ({ page }) => {
   expect(pageErrors.get(page) || []).toEqual([]);
@@ -348,6 +363,7 @@ test('21 Responsive layout: tablet viewport 768px has no horizontal overflow', a
 // 22–25: wormhole generation, visibility, themes and application integrity.
 test('22 Wormhole generation: randomize the requested count', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
+  await openOrganizedMenu(page, 'Editar');
   await openOrganizedMenu(page, 'Editar');
   await page.locator('#wormholeCount').fill('2');
   await page.locator('#randomWormholes').click();
@@ -627,6 +643,7 @@ test('42 Interface: switching modes preserves node IDs and map data', async ({ p
 test('43 Wormholes: adding a requested random pair preserves existing routes', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
   const routesBefore = await metric(page, 2);
+  await openOrganizedMenu(page, 'Editar');
   await openOrganizedMenu(page, 'Editar');
   await page.locator('#wormholeCount').fill('1');
   await page.locator('#addRandomWormholes').click();
@@ -1605,6 +1622,7 @@ test('110 Theme control: selecting a faction theme updates the document theme', 
   await openOrganizedMenu(page, 'Arquivo');
   await page.locator('#themeSelect').selectOption('rebel');
   await expect(page.locator('body')).toHaveAttribute('data-theme', 'rebel');
+  await openOrganizedMenu(page, 'Arquivo');
   await page.locator('#themeSelect').selectOption('imperial');
   await expect(page.locator('body')).toHaveAttribute('data-theme', 'imperial');
 });
@@ -2016,12 +2034,14 @@ test('155 Theme: night theme can be restored from another faction theme', async 
 });
 
 test('156 Planet finder: options are populated from the loaded map', async ({ page }) => {
+  await openOrganizedMenu(page, 'Visualizar');
   const options = await page.locator('#findPlanet option').count();
   expect(options).toBeGreaterThan(1);
   await expect(page.locator('#findPlanet')).toBeVisible();
 });
 
 test('157 Planet finder: selecting a valid option does not alter map topology', async ({ page }) => {
+  await openOrganizedMenu(page, 'Visualizar');
   const before = await readExportedMap(page, 'antes de localizar planeta');
   const value = await page.locator('#findPlanet option').nth(1).getAttribute('value');
   expect(value).toBeTruthy();
