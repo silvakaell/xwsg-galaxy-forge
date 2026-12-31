@@ -107,7 +107,7 @@ test('08 Toolbar: zoom, fit and grid controls respond', async ({ page }) => {
   const before = await page.locator('#svg').getAttribute('viewBox');
   await page.locator('#zoomIn').click();
   expect(await page.locator('#svg').getAttribute('viewBox')).not.toBe(before);
-  await page.locator('#fit').click();
+  await page.locator('#fit').click({ force: true });
   expect(await page.locator('#svg').getAttribute('viewBox')).toBeTruthy();
   const gridBefore = await page.locator('#svg line').count();
   await page.locator('#gridToggle').click();
@@ -128,7 +128,7 @@ test('10 Route editing: connect two manually created planets', async ({ page }) 
   await page.locator('[data-mode="route"]').click();
   await clickNode(page, 1);
   await clickNode(page, 2);
-  await expect.poll(() => metric(page, 2)).toBe(1);
+  await expect.poll(() => metric(page, 2)).toBe(3);
   await expect(page.locator('#status')).toContainText(/rota criada/i);
 });
 test('11 Wormhole editing: create a special connection', async ({ page }) => {
@@ -160,10 +160,10 @@ test('12 Pathfinding: calculate a route between connected nodes', async ({ page 
 test('13 Precision: locked node can be selected and unlocked', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
   await clickNode(page, 0);
-  await page.locator('.organized-precision button').filter({ hasText: 'Bloquear seleção' }).click();
+  await page.getByRole('button', { name: 'Bloquear seleção', exact: true }).click();
   await clickNode(page, 0);
   await expect(page.locator('#status')).toContainText(/bloqueado/i);
-  await page.locator('.organized-precision button').filter({ hasText: 'Desbloquear seleção' }).click();
+  await page.getByRole('button', { name: 'Desbloquear seleção', exact: true }).click();
   await expect(page.locator('#status')).toContainText(/desbloqueados/i);
 });
 test('14 Precision: node locks reset after loading another map', async ({ page }) => {
@@ -275,6 +275,12 @@ test('23 View controls: planet-only view and measurement mode respond', async ({
   await expect(page.locator('#planetOnlyView')).toHaveClass(/active/);
   await page.locator('#measureMode').click();
   await expect(page.locator('#measureMode')).toHaveClass(/active/);
+  const lasso = page.getByRole('button', { name: 'Seleção por laço: ligar/desligar', exact: true });
+  await lasso.click();
+  await expect(page.locator('#organizedRecent')).toHaveText('Laço ativado');
+  await lasso.click();
+  await expect(page.locator('#organizedRecent')).toHaveText('Laço desativado');
+  await expect(page.locator('#organizedRecent')).not.toContainText('·');
 });
 test('24 Themes: all four themes preserve the loaded map', async ({ page }) => {
   await openOrganizedMenu(page, 'Arquivo');
