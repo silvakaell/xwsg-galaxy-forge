@@ -798,15 +798,16 @@ async function graphComponents(map) {
   return count;
 }
 async function selectFirstTwoNodes(page) {
-  const nodes = page.locator('#svg g.node');
-  const first = await nodes.nth(0).boundingBox();
-  const second = await nodes.nth(1).boundingBox();
+  const first = await page.locator('#svg g.node').nth(0).boundingBox();
   expect(first).not.toBeNull();
-  expect(second).not.toBeNull();
   await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
-  await page.keyboard.down('Shift');
+  // Organized reserves Shift+drag for drawing a route. Ctrl+click is the
+  // unambiguous additive-selection gesture shared by the editor's node handler.
+  const second = await page.locator('#svg g.node').nth(1).boundingBox();
+  expect(second).not.toBeNull();
+  await page.keyboard.down('Control');
   await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
-  await page.keyboard.up('Shift');
+  await page.keyboard.up('Control');
   await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
 }
 
@@ -1122,12 +1123,13 @@ test('76 Sectors: importing unknown sector IDs filters invalid sector definition
   expect(exported.sectors.some(s => s.id === 'outer-rim')).toBeFalsy();
 });
 
-test('77 Sectors: moving a sector label does not move planets', async ({ page }) => {
+test('77 Sectors: moving a sector handle does not move planets', async ({ page }) => {
   await uploadMapFixture(page, sixPlanetSectorMap());
   await clickOrganizedControl(page, 'Visualizar', '#editSectors');
   const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
-  const label = page.locator('#svg .sectorLabel').first();
-  const box = await label.boundingBox();
+  const handle = page.locator('#svg .sector-handle').first();
+  const box = await handle.boundingBox();
+  expect(box).not.toBeNull();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 50, { steps: 5 });
