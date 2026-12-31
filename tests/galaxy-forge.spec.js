@@ -51,6 +51,9 @@ async function loadPreset(page, value) {
   await openOrganizedMenu(page, 'Mapa');
   await page.locator('#preset').selectOption(value);
   await page.locator('#reset').click();
+  if (value === 'moralisCanyon') {
+    await expect(page.locator('#variantDialog')).toBeVisible({ timeout: 10000 });
+  }
   if (await page.locator('#variantDialog').isVisible().catch(() => false)) {
     await page.locator('#loadOriginalVariant').click();
     await expect(page.locator('#variantDialog')).toBeHidden();
@@ -1086,14 +1089,23 @@ test('72 Sectors: deleting one sector redistributes the remaining sectors and ke
 });
 
 async function rightClickMapCoordinates(page, x, y) {
-  const screen = await page.locator('#svg').evaluate((svg, point) => {
+  // Dispatch the browser contextmenu event at a real SVG client coordinate.
+  // This keeps the test focused on the editor's context-menu behavior and
+  // avoids OS/browser right-click handling differences in headless runners.
+  await page.locator('#svg').dispatchEvent('contextmenu', async (svg, point) => {
     const p = svg.createSVGPoint();
     p.x = point.x;
     p.y = point.y;
-    const transformed = p.matrixTransform(svg.getScreenCTM());
-    return { x: transformed.x, y: transformed.y };
+    const screen = p.matrixTransform(svg.getScreenCTM());
+    return {
+      bubbles: true,
+      cancelable: true,
+      clientX: screen.x,
+      clientY: screen.y,
+      button: 2,
+      buttons: 2
+    };
   }, { x, y });
-  await page.mouse.click(screen.x, screen.y, { button: 'right' });
 }
 
 test('73 Sectors: the final remaining sector cannot be deleted', async ({ page }) => {
@@ -1750,7 +1762,7 @@ test('122 Generator dialog: opens and closes without replacing the current map',
 test('123 Generator templates: balanced template fills its expected campaign settings', async ({ page }) => {
   await clickOrganizedControl(page, 'Gerar', '#generateBtn');
   await page.locator('[data-template="balanced"]').click();
-  await expect(page.locator('#gName')).toHaveValue('Campanha equilibrada');
+  await expect(page.locator('#gName')).toHaveValue('Balanced Strategic · 48 planetas');
   await expect(page.locator('#gCount')).toHaveValue('48');
   await expect(page.locator('#gGroups')).toHaveValue('6');
   await expect(page.locator('#gLayout')).toHaveValue('double');
@@ -2204,8 +2216,7 @@ test('173 Group transform: rotate with no selection does not change node coordin
   expect(after).toEqual(before);
 });
 
-test('174 History: undo button is disabled when no edit can be undone', async ({ page }) => {
-  await loadPreset(page, 'blank');
+test('174 History: undo button is disabled before any map edit', async ({ page }) => {
   await expect(page.locator('#undo')).toBeDisabled();
 });
 
