@@ -1,4 +1,4 @@
-# XWSG Galaxy Forge 3.6.13
+# XWSG Galaxy Forge 3.6.14
 
 Editor independente de mapas galácticos para XWSG, feito em HTML e JavaScript. A versão publicada funciona no navegador e não exige servidor, instalação, internet ou API para editar e gerar mapas.
 
@@ -14,7 +14,7 @@ Editor independente de mapas galácticos para XWSG, feito em HTML e JavaScript. 
 
 ## Setores territoriais
 
-Clique em ✎ Editar setores para abrir o painel de edição. No mapa, clique no nome de um setor para selecioná-lo e arraste o próprio nome para reposicionar o centro da área territorial; também é possível arrastar o marcador central. É possível alterar o nome e a cor ou informar coordenadas X/Y. A divisão é recalculada pela proximidade dos centros dos setores. As alterações podem ser desfeitas/refeitas e são preservadas nos campos `sectors` e `sectorId` do JSON, inclusive após importar e exportar novamente.
+Clique em ✎ Editar setores para abrir o painel de edição. No mapa, clique no nome de um setor para selecioná-lo e arraste o próprio nome para reposicionar o centro da área territorial; também é possível arrastar o marcador central. Mover um planeta agora altera somente a posição daquele planeta: os centros, rótulos e limites visuais dos setores não acompanham o planeta, e sua atribuição territorial permanece estável. Para redistribuir territórios, mova explicitamente o setor ou edite suas coordenadas. É possível alterar o nome e a cor ou informar coordenadas X/Y. As alterações podem ser desfeitas/refeitas e são preservadas nos campos `sectors` e `sectorId` do JSON, inclusive após importar e exportar novamente.
 
 ## Wormholes
 
