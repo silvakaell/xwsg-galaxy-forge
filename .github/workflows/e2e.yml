@@ -6,9 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Each workflow run gets its own concurrency group. This prevents a newer
+# commit from cancelling an E2E suite that is already running.
 concurrency:
-  group: galaxy-forge-e2e-${{ github.ref }}
-  cancel-in-progress: true
+  group: galaxy-forge-e2e-${{ github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
