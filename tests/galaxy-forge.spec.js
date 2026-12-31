@@ -803,7 +803,11 @@ async function selectFirstTwoNodes(page) {
   await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
   const second = await page.locator('#svg g.node').nth(1).boundingBox();
   expect(second).not.toBeNull();
-  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2, { modifiers: ['Shift'] });
+  // Match the interaction sequence already proven by test 15: hold Shift
+  // across the physical mouse event rather than relying on click modifiers.
+  await page.keyboard.down('Shift');
+  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
+  await page.keyboard.up('Shift');
   await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
 }
 
@@ -1120,7 +1124,12 @@ test('76 Sectors: importing unknown sector IDs filters invalid sector definition
 });
 
 test('77 Sectors: moving a sector handle does not move planets', async ({ page }) => {
-  await uploadMapFixture(page, sixPlanetSectorMap());
+  const map = sixPlanetSectorMap();
+  // Keep sector handles away from planet centers so this test targets the
+  // sector drag handler, not the node drag handler underneath it.
+  map.sectors[0].x = 210; map.sectors[0].y = 250;
+  map.sectors[1].x = 510; map.sectors[1].y = 390;
+  await uploadMapFixture(page, map);
   await clickOrganizedControl(page, 'Visualizar', '#editSectors');
   const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
   // Sector handles are drawn beneath planets. Choose one whose hit area is
