@@ -15,8 +15,13 @@ permissions:
 
 jobs:
   e2e:
+    name: Browser tests · shard ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,14 +33,54 @@ jobs:
         run: npm install
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run 186 browser tests
-        run: npm run test:e2e
+      - name: Run browser tests (shard ${{ matrix.shard }}/4)
+        run: npx playwright test --shard=${{ matrix.shard }}/4
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: galaxy-forge-playwright-report
-          path: |
-            playwright-report/
-            test-results/
+          name: galaxy-forge-playwright-report-${{ matrix.shard }}
+          path: playwright-report/
           if-no-files-found: ignore
+          retention-days: 7
+          compression-level: 1
+
+  cleanup-old-reports:
+    name: Clean oversized historical Playwright reports
+    if: always()
+    needs: e2e
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Remove old oversized report artifacts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const artifacts = [];
+            for (let page = 1; ; page++) {
+              const response = await github.rest.actions.listArtifactsForRepo({
+                owner, repo, per_page: 100, page
+              });
+              artifacts.push(...response.data.artifacts);
+              if (response.data.artifacts.length < 100) break;
+            }
+
+            const oversizedReports = artifacts.filter(artifact =>
+              artifact.name.startsWith('galaxy-forge-playwright-report') &&
+              Number(artifact.workflow_run?.id) !== context.runId &&
+              artifact.size_in_bytes > 50 * 1024 * 1024
+            );
+
+            let freedBytes = 0;
+            for (const artifact of oversizedReports) {
+              await github.rest.actions.deleteArtifact({
+                owner, repo, artifact_id: artifact.id
+              });
+              freedBytes += artifact.size_in_bytes;
+              core.info(`Deleted ${artifact.name} (${artifact.id}, ${artifact.size_in_bytes} bytes)`);
+            }
+
+            core.info(`Removed ${oversizedReports.length} oversized historical reports; freed ${freedBytes} bytes.`);
