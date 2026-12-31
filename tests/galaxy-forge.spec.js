@@ -89,7 +89,10 @@ test.beforeEach(async ({ page }) => {
   pageErrors.set(page, []);
   page.on('pageerror', error => pageErrors.get(page).push(error.message));
   page.on('dialog', d => d.accept());
-  await page.goto('/');
+  // Do not wait for the browser's full load event: this is a self-contained editor
+  // and the test only needs the committed document plus its initialized UI.
+  await page.goto('/', { waitUntil: 'commit', timeout: 10000 });
+  await expect(page.locator('body')).toHaveClass(/ux-(organized|legacy)/, { timeout: 10000 });
   await expect(page.locator('#svg')).toBeVisible();
   await openOrganizedMenu(page, 'Mapa');
   await expect(page.locator('#preset')).toBeVisible();
