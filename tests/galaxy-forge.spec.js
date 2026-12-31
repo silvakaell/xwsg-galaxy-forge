@@ -60,9 +60,10 @@ async function loadPreset(page, value) {
   } else {
     await page.waitForFunction(() => document.querySelectorAll('#svg g.node').length > 0, null, { timeout: 15000 });
   }
-  const mapMenu = page.locator('.ux-menubar .ux-menu').filter({ has: page.locator('.ux-menubar .ux-menu > summary').getByText('Mapa', { exact: true }) }).first();
+  const mapSummary = page.locator('.ux-menubar .ux-menu > summary').getByText('Mapa', { exact: true });
+  const mapMenu = mapSummary.locator('xpath=..');
   if (await mapMenu.evaluate(el => el.open).catch(() => false)) {
-    await mapMenu.locator(':scope > summary').click();
+    await mapSummary.click();
     await expect.poll(() => mapMenu.evaluate(el => el.open)).toBe(false);
   }
 }
@@ -96,8 +97,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#svg')).toBeVisible();
   await openOrganizedMenu(page, 'Mapa');
   await expect(page.locator('#preset')).toBeVisible();
-  const mapMenu = page.locator('.ux-menubar .ux-menu').filter({ has: page.locator('.ux-menubar .ux-menu > summary').getByText('Mapa', { exact: true }) }).first();
-  await mapMenu.locator(':scope > summary').click();
+  const mapSummary = page.locator('.ux-menubar .ux-menu > summary').getByText('Mapa', { exact: true });
+  const mapMenu = mapSummary.locator('xpath=..');
+  await expect(mapSummary).toHaveCount(1);
+  await mapSummary.click();
   await expect.poll(() => mapMenu.evaluate(el => el.open)).toBe(false);
 });
 test.afterEach(async ({ page }) => {
@@ -2262,7 +2265,9 @@ test('180 Variant dialog: opening it leaves the current map unchanged', async ({
 test('181 Final UI integrity: all primary Organized menus remain available after repeated navigation', async ({ page }) => {
   for (const menu of ['Arquivo', 'Mapa', 'Gerar', 'Editar', 'Visualizar', 'Analisar']) {
     await openOrganizedMenu(page, menu);
-    await expect(page.locator('.ux-menubar .ux-menu').filter({ has: page.getByText(menu, { exact: true }) })).toHaveCount(1);
+    const summary = page.locator('.ux-menubar .ux-menu > summary').getByText(menu, { exact: true });
+    await expect(summary, `O menu Organized "${menu}" deve existir uma única vez`).toHaveCount(1);
+    await expect(summary.locator('xpath=..')).toHaveCount(1);
   }
 });
 
