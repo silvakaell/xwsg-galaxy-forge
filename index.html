@@ -868,7 +868,7 @@ function randomMap(config, pools) {
   const c=JSON.parse(JSON.stringify(config));
   const strategicProfiles={balanced:{density:42,flanks:72,redundant:true,deadEndRate:.025,highways:1},open:{density:48,flanks:94,redundant:true,deadEndRate:.01,highways:2},tactical:{density:27,flanks:52,redundant:false,deadEndRate:.12,highways:1}};
   const strategic=c.strategicProfile&&strategicProfiles[c.strategicProfile];
-  if(strategic){c.density=strategic.density;c.flanks=strategic.flanks;c.redundant=strategic.redundant;c.deadEndRate=strategic.deadEndRate;c.highways=strategic.highways;}
+  if(strategic)c.deadEndRate=strategic.deadEndRate;
   const n=c.count, k=c.groups;
   if(!Number.isInteger(n)||n<8||n>120||!Number.isInteger(k)||k<2||k>Math.min(12,Math.floor(n/2))) throw Error('Escolha 8–120 planetas e pelo menos 2 planetas por setor.');
   if(!Number.isInteger(c.players)||c.players<1||c.players>Math.min(12,n))throw Error('Defina de 1 a 12 jogadores, sem superar o número de planetas.');
@@ -932,7 +932,7 @@ function randomMap(config, pools) {
   if(c.redundant){for(let p of [...nodes]){let parts=componentsWithout(p.id);while(parts.length>1){let best=null,d=Infinity;for(let a of parts[0])for(let b of parts[1]){let t=dist(lookup(a),lookup(b));if(t<d){d=t;best=[a,b]}}add(...best,'normal',c.maxCost);parts=componentsWithout(p.id);}}}
   // Rare strategic dead ends: up to ~2.5% of planets, never disconnecting the map.
   const initialComponents=componentsWithout('').length;
-  const deadEndLimit=Math.min(Math.max(1,Math.floor(n*.18)),Math.max(1,Math.round(n*(Number.isFinite(c.deadEndRate)?c.deadEndRate:.025))));
+  const deadEndLimit=Math.min(Math.floor(n*.18),Math.max(0,Math.round(n*(Number.isFinite(c.deadEndRate)?c.deadEndRate:.025))));
   const sectorHubs=new Set(groups.map(g=>g[0].id));
   const degreeOf=id=>routes.filter(r=>r.type!=='wormhole'&&(r.a===id||r.b===id)).length;
   const deadEndCandidates=shuffle(nodes.filter(p=>!sectorHubs.has(p.id)&&degreeOf(p.id)===2));
