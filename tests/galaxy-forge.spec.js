@@ -1819,3 +1819,426 @@ test('131 Untangle action: reorganizes a map without losing nodes or route endpo
   const endpoints = routes => routes.map(r => [r.a, r.b, r.type].sort().join('|')).sort();
   expect(endpoints(after.routes)).toEqual(endpoints(before.routes));
 });
+
+
+// 132–181: final interaction, editor-state, context-menu and export regression checks.
+test('132 Tool state: Select mode becomes the active editing tool', async ({ page }) => {
+  await page.locator('[data-mode="planet"]').click();
+  await page.locator('[data-mode="select"]').click();
+  await expect(page.locator('[data-mode="select"]')).toHaveClass(/active/);
+  await expect(page.locator('[data-mode="planet"]')).not.toHaveClass(/active/);
+});
+
+test('133 Tool state: Planet mode becomes active and remains selectable', async ({ page }) => {
+  await page.locator('[data-mode="planet"]').click();
+  await expect(page.locator('[data-mode="planet"]')).toHaveClass(/active/);
+  await expect(page.locator('[data-mode="select"]')).not.toHaveClass(/active/);
+});
+
+test('134 Tool state: Route mode becomes active without changing map data', async ({ page }) => {
+  const before = await readExportedMap(page, 'antes do modo rota');
+  await page.locator('[data-mode="route"]').click();
+  await expect(page.locator('[data-mode="route"]')).toHaveClass(/active/);
+  const after = await readExportedMap(page, 'depois do modo rota');
+  expect(after.nodes).toEqual(before.nodes);
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('135 Tool state: Wormhole mode becomes active without changing map data', async ({ page }) => {
+  const before = await readExportedMap(page, 'antes do modo wormhole');
+  await page.locator('[data-mode="wormhole"]').click();
+  await expect(page.locator('[data-mode="wormhole"]')).toHaveClass(/active/);
+  const after = await readExportedMap(page, 'depois do modo wormhole');
+  expect(after.nodes).toEqual(before.nodes);
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('136 Tool state: Path mode becomes active without changing map data', async ({ page }) => {
+  const before = await readExportedMap(page, 'antes do modo percurso');
+  await page.locator('[data-mode="path"]').click();
+  await expect(page.locator('[data-mode="path"]')).toHaveClass(/active/);
+  const after = await readExportedMap(page, 'depois do modo percurso');
+  expect(after.nodes).toEqual(before.nodes);
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('137 Layer control: planet labels can be hidden and restored', async ({ page }) => {
+  const labels = page.locator('#labels');
+  await expect(labels).toBeChecked();
+  await labels.uncheck();
+  await expect(labels).not.toBeChecked();
+  await labels.check();
+  await expect(labels).toBeChecked();
+});
+
+test('138 Layer control: major-lane visibility can be toggled both ways', async ({ page }) => {
+  const lanes = page.locator('#lanes');
+  await expect(lanes).toBeChecked();
+  await lanes.uncheck();
+  await expect(lanes).not.toBeChecked();
+  await lanes.check();
+  await expect(lanes).toBeChecked();
+});
+
+test('139 Layer control: sector visibility toggles without changing sector data', async ({ page }) => {
+  const before = await readExportedMap(page, 'setores antes da alternancia');
+  const toggle = page.locator('#sectorToggle');
+  await toggle.click();
+  await expect(toggle).not.toHaveClass(/active/);
+  await toggle.click();
+  await expect(toggle).toHaveClass(/active/);
+  const after = await readExportedMap(page, 'setores depois da alternancia');
+  expect(after.sectors).toEqual(before.sectors);
+  expect(after.nodes).toEqual(before.nodes);
+});
+
+test('140 Precision control: measurement mode can be enabled and disabled', async ({ page }) => {
+  const measure = page.locator('#measureMode');
+  await measure.click();
+  await expect(measure).toHaveClass(/active/);
+  await measure.click();
+  await expect(measure).not.toHaveClass(/active/);
+});
+
+test('141 Group controls: group panel opens and closes without changing map data', async ({ page }) => {
+  const before = await readExportedMap(page, 'antes do painel de grupo');
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  await expect(page.locator('#groupPanel')).toBeVisible();
+  await page.locator('#groupTools').click();
+  await expect(page.locator('#groupPanel')).toBeHidden();
+  const after = await readExportedMap(page, 'depois do painel de grupo');
+  expect(after.nodes).toEqual(before.nodes);
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('142 Group controls: clearing an empty selection is safe', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  await page.locator('#clearSelection').click();
+  await expect(page.locator('#groupStatus')).toContainText(/Seleção limpa|nenhum/i);
+  await expect(page.locator('#svg g.node')).toHaveCount(3);
+});
+
+test('143 Navigation: zoom in changes the SVG viewBox', async ({ page }) => {
+  const before = await page.locator('#svg').getAttribute('viewBox');
+  await clickOrganizedControl(page, 'Visualizar', '#zoomIn');
+  await expect.poll(() => page.locator('#svg').getAttribute('viewBox')).not.toBe(before);
+});
+
+test('144 Navigation: zoom out changes the SVG viewBox', async ({ page }) => {
+  const before = await page.locator('#svg').getAttribute('viewBox');
+  await clickOrganizedControl(page, 'Visualizar', '#zoomOut');
+  await expect.poll(() => page.locator('#svg').getAttribute('viewBox')).not.toBe(before);
+});
+
+test('145 Navigation: fit command keeps the SVG viewBox valid', async ({ page }) => {
+  await clickOrganizedControl(page, 'Visualizar', '#zoomIn');
+  await clickOrganizedControl(page, 'Visualizar', '#fit');
+  const viewBox = await page.locator('#svg').getAttribute('viewBox');
+  expect(viewBox).toMatch(/^-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+\d+(\.\d+)?\s+\d+(\.\d+)?$/);
+});
+
+test('146 Preset: crossed-corridors map loads a non-empty connected graph', async ({ page }) => {
+  await loadPreset(page, 'corredores');
+  expect(await metric(page, 0)).toBeGreaterThan(0);
+  const map = await readExportedMap(page, 'corredores');
+  expect(await graphComponents(map)).toBe(1);
+});
+
+test('147 Preset: fortified-frontiers map loads a non-empty connected graph', async ({ page }) => {
+  await loadPreset(page, 'fronteiras');
+  expect(await metric(page, 0)).toBeGreaterThan(0);
+  const map = await readExportedMap(page, 'fronteiras');
+  expect(await graphComponents(map)).toBe(1);
+});
+
+test('148 Preset: maneuver-ring map loads a non-empty connected graph', async ({ page }) => {
+  await loadPreset(page, 'anel');
+  expect(await metric(page, 0)).toBeGreaterThan(0);
+  const map = await readExportedMap(page, 'anel');
+  expect(await graphComponents(map)).toBe(1);
+});
+
+test('149 Preset: first randomized campaign preset loads valid unique node IDs', async ({ page }) => {
+  await loadPreset(page, 'map01');
+  const ids = await page.locator('#svg g.node').evaluateAll(nodes => nodes.map(n => n.dataset.nodeId));
+  expect(ids.length).toBeGreaterThan(0);
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('150 Cleanup: removing empty transit points preserves planet identities', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await page.locator('#svg g.node').evaluateAll(nodes => nodes.filter(n => n.dataset.nodeType === 'planet').map(n => n.dataset.nodeId).sort());
+  await clickOrganizedControl(page, 'Editar', '#deleteEmpty');
+  const after = await page.locator('#svg g.node').evaluateAll(nodes => nodes.filter(n => n.dataset.nodeType === 'planet').map(n => n.dataset.nodeId).sort());
+  expect(after).toEqual(before);
+});
+
+test('151 Cleanup: removing isolated points preserves the connected campaign graph', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await readExportedMap(page, 'antes de remover isolados');
+  await clickOrganizedControl(page, 'Editar', '#deleteIsolated');
+  const after = await readExportedMap(page, 'depois de remover isolados');
+  expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
+  expect(await graphComponents(after)).toBe(1);
+});
+
+test('152 Wormholes: randomization honors the requested pair count', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await page.locator('#wormholeCount').fill('2');
+  await clickOrganizedControl(page, 'Editar', '#randomWormholes');
+  await expect.poll(() => metric(page, 4)).toBe(2);
+  const map = await readExportedMap(page, 'wormholes randomizados');
+  expect(map.routes.filter(r => r.type === 'wormhole')).toHaveLength(2);
+});
+
+test('153 Wormholes: adding random wormholes preserves all existing planets', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await readExportedMap(page, 'antes de adicionar wormholes');
+  await page.locator('#wormholeCount').fill('1');
+  await clickOrganizedControl(page, 'Editar', '#addRandomWormholes');
+  const after = await readExportedMap(page, 'depois de adicionar wormholes');
+  expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
+  expect(after.routes.filter(r => r.type === 'wormhole').length).toBeGreaterThan(before.routes.filter(r => r.type === 'wormhole').length);
+});
+
+test('154 Theme: mercenary theme is applied and retained in the selector', async ({ page }) => {
+  await clickOrganizedControl(page, 'Arquivo', '#themeSelect');
+  await page.locator('#themeSelect').selectOption('mercenary');
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'mercenary');
+  await expect(page.locator('#themeSelect')).toHaveValue('mercenary');
+});
+
+test('155 Theme: night theme can be restored from another faction theme', async ({ page }) => {
+  await page.locator('#themeSelect').selectOption('imperial');
+  await page.locator('#themeSelect').selectOption('night');
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'night');
+});
+
+test('156 Planet finder: options are populated from the loaded map', async ({ page }) => {
+  const options = await page.locator('#findPlanet option').count();
+  expect(options).toBeGreaterThan(1);
+  await expect(page.locator('#findPlanet')).toBeVisible();
+});
+
+test('157 Planet finder: selecting a valid option does not alter map topology', async ({ page }) => {
+  const before = await readExportedMap(page, 'antes de localizar planeta');
+  const value = await page.locator('#findPlanet option').nth(1).getAttribute('value');
+  expect(value).toBeTruthy();
+  await page.locator('#findPlanet').selectOption(value);
+  const after = await readExportedMap(page, 'depois de localizar planeta');
+  expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('158 Context menu: adding a planet creates exactly one planet node', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await rightClickMapCoordinates(page, 500, 400);
+  await expect(page.locator('#mapContextMenu')).toBeVisible();
+  await page.locator('[data-context-type="planet"]').click();
+  const map = await readExportedMap(page, 'planeta pelo menu contextual');
+  expect(map.nodes.filter(n => n.type === 'planet')).toHaveLength(1);
+  await expect(page.locator('#mapContextMenu')).toBeHidden();
+});
+
+test('159 Context menu: adding a transit point creates the requested node type', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await rightClickMapCoordinates(page, 500, 400);
+  await page.locator('[data-context-type="deep"]').click();
+  const map = await readExportedMap(page, 'transito pelo menu contextual');
+  expect(map.nodes.filter(n => n.type === 'deep')).toHaveLength(1);
+});
+
+test('160 Context menu: adding a nebula creates the requested node type', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await rightClickMapCoordinates(page, 500, 400);
+  await page.locator('[data-context-type="nebula"]').click();
+  const map = await readExportedMap(page, 'nebulosa pelo menu contextual');
+  expect(map.nodes.filter(n => n.type === 'nebula')).toHaveLength(1);
+});
+
+test('161 Context menu: adding an asteroid belt creates the requested node type', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await rightClickMapCoordinates(page, 500, 400);
+  await page.locator('[data-context-type="asteroid"]').click();
+  const map = await readExportedMap(page, 'cinturao pelo menu contextual');
+  expect(map.nodes.filter(n => n.type === 'asteroid')).toHaveLength(1);
+});
+
+test('162 Context menu: adding a station creates the requested node type', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await rightClickMapCoordinates(page, 500, 400);
+  await page.locator('[data-context-type="station"]').click();
+  const map = await readExportedMap(page, 'estacao pelo menu contextual');
+  expect(map.nodes.filter(n => n.type === 'station')).toHaveLength(1);
+});
+
+test('163 Context menu: close button hides the menu after opening on empty space', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await rightClickMapCoordinates(page, 500, 400);
+  await expect(page.locator('#mapContextMenu')).toBeVisible();
+  await page.locator('#contextMenuClose').click();
+  await expect(page.locator('#mapContextMenu')).toBeHidden();
+});
+
+test('164 Context menu: Escape closes the menu after opening on empty space', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await rightClickMapCoordinates(page, 500, 400);
+  await expect(page.locator('#mapContextMenu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#mapContextMenu')).toBeHidden();
+});
+
+test('165 Context menu: outside click closes the menu without adding a node', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await rightClickMapCoordinates(page, 500, 400);
+  await expect(page.locator('#mapContextMenu')).toBeVisible();
+  await page.locator('#status').click();
+  await expect(page.locator('#mapContextMenu')).toBeHidden();
+  await expect(page.locator('#svg g.node')).toHaveCount(0);
+});
+
+test('166 Context menu: selecting a planet exposes remove, route and wormhole actions', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await rightClickMapCoordinates(page, 100, 100);
+  await expect(page.locator('#contextRemoveNode')).toBeVisible();
+  await expect(page.locator('#contextCreateRoute')).toBeVisible();
+  await expect(page.locator('#contextCreateWormhole')).toBeVisible();
+});
+
+test('167 Context menu: removing a selected node also removes its incident routes', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await rightClickMapCoordinates(page, 100, 100);
+  await expect(page.locator('#contextRemoveNode')).toBeVisible();
+  await page.locator('#contextRemoveNode').click();
+  const map = await readExportedMap(page, 'remocao contextual de no');
+  expect(map.nodes.map(n => n.id)).not.toContain('a');
+  expect(map.routes.every(r => r.a !== 'a' && r.b !== 'a')).toBeTruthy();
+  expect(map.nodes).toHaveLength(2);
+});
+
+test('168 Context menu: sector edit mode exposes sector-specific actions', async ({ page }) => {
+  await uploadMapFixture(page, sixPlanetSectorMap());
+  await clickOrganizedControl(page, 'Visualizar', '#editSectors');
+  const map = await readExportedMap(page, 'antes do menu contextual de setor');
+  const sector = map.sectors[0];
+  await rightClickMapCoordinates(page, sector.x, sector.y);
+  await expect(page.locator('#contextRename')).toBeVisible();
+  await expect(page.locator('#contextDeleteSector')).toBeVisible();
+});
+
+test('169 Group clipboard: copying a selected group does not mutate the source map', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await readExportedMap(page, 'antes de copiar grupo');
+  await page.locator('#copyGroup').click();
+  const after = await readExportedMap(page, 'depois de copiar grupo');
+  expect(after.nodes).toEqual(before.nodes);
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('170 Group clipboard: pasting a copied group creates fresh node identities', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  await page.locator('#copyGroup').click();
+  await page.locator('#pasteGroup').click();
+  const map = await readExportedMap(page, 'grupo colado');
+  expect(map.nodes.length).toBeGreaterThan(3);
+  expect(new Set(map.nodes.map(n => n.id)).size).toBe(map.nodes.length);
+});
+
+test('171 Group clipboard: paste preserves the original nodes', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  await page.locator('#copyGroup').click();
+  await page.locator('#pasteGroup').click();
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  for (const id of before) expect(after).toContain(id);
+});
+
+test('172 Group transform: mirror with no selection does not change node coordinates', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.getAttribute('transform')));
+  await page.locator('#mirrorH').click();
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.getAttribute('transform')));
+  expect(after).toEqual(before);
+});
+
+test('173 Group transform: rotate with no selection does not change node coordinates', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.getAttribute('transform')));
+  await page.locator('#rotateGroup').click();
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.getAttribute('transform')));
+  expect(after).toEqual(before);
+});
+
+test('174 History: undo button is disabled when no edit can be undone', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await expect(page.locator('#undo')).toBeDisabled();
+});
+
+test('175 History: creating a planet enables undo and undo removes the created planet', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 140, 160);
+  await expect(page.locator('#undo')).toBeEnabled();
+  await page.locator('#undo').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(0);
+});
+
+test('176 History: redo restores a planet removed by undo', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 140, 160);
+  await page.locator('#undo').click();
+  await expect(page.locator('#redo')).toBeEnabled();
+  await page.locator('#redo').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(1);
+});
+
+test('177 JSON export: exported map contains nodes, routes and a valid root structure', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const map = await readExportedMap(page, 'exportacao final de estrutura');
+  expect(Array.isArray(map.nodes)).toBeTruthy();
+  expect(Array.isArray(map.routes)).toBeTruthy();
+  expect(map.nodes.length).toBeGreaterThan(0);
+  const ids = new Set(map.nodes.map(n => n.id));
+  for (const route of map.routes) {
+    expect(ids.has(route.a)).toBeTruthy();
+    expect(ids.has(route.b)).toBeTruthy();
+  }
+});
+
+test('178 PNG export: image export produces a downloadable PNG', async ({ page }) => {
+  const downloadPromise = page.waitForEvent('download');
+  await clickOrganizedControl(page, 'Visualizar', '#iconExport');
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.png$/i);
+});
+
+test('179 Generator dialog: opening it leaves the current map unchanged', async ({ page }) => {
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await expect(page.locator('#generator')).toBeVisible();
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  expect(after).toEqual(before);
+});
+
+test('180 Variant dialog: opening it leaves the current map unchanged', async ({ page }) => {
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  await clickOrganizedControl(page, 'Mapa', '#createVariantOpen');
+  await expect(page.locator('#variantDialog')).toBeVisible();
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  expect(after).toEqual(before);
+});
+
+test('181 Final UI integrity: all primary Organized menus remain available after repeated navigation', async ({ page }) => {
+  for (const menu of ['Arquivo', 'Mapa', 'Gerar', 'Editar', 'Visualizar', 'Analisar']) {
+    await openOrganizedMenu(page, menu);
+    await expect(page.locator('.ux-menubar .ux-menu').filter({ has: page.getByText(menu, { exact: true }) })).toHaveCount(1);
+  }
+});
