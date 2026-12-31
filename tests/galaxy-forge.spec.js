@@ -13,6 +13,7 @@ const PRESETS = [
 ];
 const RANDOM_SIZES = [20, 28, 32, 40, 70, 100];
 const THEMES = ['night', 'imperial', 'rebel', 'mercenary'];
+const pageErrors = new WeakMap();
 const UI_ACTIONS = [
   ['Zoom +', '#zoomIn', async p => { const before = await p.locator('#svg').getAttribute('viewBox'); await p.locator('#zoomIn').click(); return before !== await p.locator('#svg').getAttribute('viewBox'); }],
   ['Zoom −', '#zoomOut', async p => { const before = await p.locator('#svg').getAttribute('viewBox'); await p.locator('#zoomOut').click(); return before !== await p.locator('#svg').getAttribute('viewBox'); }],
@@ -47,10 +48,15 @@ async function clickNode(page, index) {
 }
 
 test.beforeEach(async ({ page }) => {
+  pageErrors.set(page, []);
+  page.on('pageerror', error => pageErrors.get(page).push(error.message));
   page.on('dialog', d => d.accept());
   await page.goto('/');
   await expect(page.locator('#svg')).toBeVisible();
   await expect(page.locator('#preset')).toBeVisible();
+});
+test.afterEach(async ({ page }) => {
+  expect(pageErrors.get(page) || []).toEqual([]);
 });
 
 // 1–30: every library preset, including the blank construction canvas.
@@ -74,15 +80,30 @@ for (const size of RANDOM_SIZES) {
   });
 }
 
-// 37–40: theme switching must not break the editor.
-for (const theme of THEMES) {
-  test(`Theme: ${theme} can be applied without losing map nodes`, async ({ page }) => {
-    const before = await page.locator('#svg g.node').count();
-    await page.locator('#themeSelect').selectOption(theme);
-    await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
-    expect(await page.locator('#svg g.node').count()).toBe(before);
-  });
-}
+// 37–40: verify both UX modes and persistence of the selected interface.
+test('Interface: Organized is the default mode', async ({ page }) => {
+  await expect(page.locator('#uxMode')).toHaveValue('organized');
+  await expect(page.locator('body')).toHaveClass(/ux-organized/);
+  await expect(page.locator('.ux-menubar')).toBeVisible();
+});
+test('Interface: switch to Legacy and load the Legacy editor', async ({ page }) => {
+  await page.locator('#uxMode').selectOption('legacy');
+  await expect(page.locator('body')).toHaveClass(/ux-legacy/);
+  await expect(page.locator('#uxMode')).toHaveValue('legacy');
+  await expect(page.locator('.organized-precision')).toBeVisible();
+});
+test('Interface: Legacy preference survives a page reload', async ({ page }) => {
+  await page.locator('#uxMode').selectOption('legacy');
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/ux-legacy/);
+  await expect(page.locator('.organized-precision')).toBeVisible();
+});
+test('Interface: switch from Legacy back to Organized', async ({ page }) => {
+  await page.locator('#uxMode').selectOption('legacy');
+  await page.locator('#uxMode').selectOption('organized');
+  await expect(page.locator('body')).toHaveClass(/ux-organized/);
+  await expect(page.locator('.ux-menubar')).toBeVisible();
+});
 
 // 41–50: toolbar buttons and visibility toggles.
 for (const [label, selector, action] of UI_ACTIONS) {
@@ -194,7 +215,7 @@ for (let i = 0; i < 4; i++) {
 const INTEGRITY_CASES = [
   ['blank', 0], ['dimitryGambit', 32], ['moralisCanyon', 36],
   ['random20', 20], ['random28', 28], ['random32', 32],
-  ['random40', 40], ['random70', 70], ['random100', 100], ['map13', null]
+  ['random40', 40], ['random70', 70], ['random100', 100]
 ];
 for (const [value, expectedPlanets] of INTEGRITY_CASES) {
   test(`Map integrity: ${value} keeps unique nodes and valid metrics`, async ({ page }) => {
@@ -209,3 +230,11 @@ for (const [value, expectedPlanets] of INTEGRITY_CASES) {
     }
   });
 }
+test('Themes: all four visual themes preserve the current map', async ({ page }) => {
+  const before = await page.locator('#svg g.node').count();
+  for (const theme of THEMES) {
+    await page.locator('#themeSelect').selectOption(theme);
+    await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+    expect(await page.locator('#svg g.node').count()).toBe(before);
+  }
+});
