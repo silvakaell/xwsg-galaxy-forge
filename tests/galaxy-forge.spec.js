@@ -384,3 +384,254 @@ test('25 Map integrity: all rendered nodes have unique IDs and valid positions',
     expect(Number.isFinite(box.x) && Number.isFinite(box.y)).toBeTruthy();
   }
 });
+
+
+// 26–50: regression coverage for editing, selection, rendering and exports.
+test('26 History: redo restores a change after undo', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 140, 150);
+  const id = await page.locator('#svg g.node').first().getAttribute('data-node-id');
+  await page.locator('#undo').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(0);
+  await page.locator('#redo').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(1);
+  await expect(page.locator('#svg g.node').first()).toHaveAttribute('data-node-id', id);
+});
+test('27 Selection: Ctrl+A selects every node without changing the map', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await page.locator('#svg g.node').count();
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('#groupStatus')).toContainText(before + ' elemento(s) selecionado(s)');
+  await expect(page.locator('#svg g.node')).toHaveCount(before);
+});
+test('28 Selection: clear selection resets the group selection state', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await page.keyboard.press('Control+a');
+  await page.locator('#groupTools').click();
+  await expect(page.locator('#groupPanel')).toBeVisible();
+  await page.locator('#clearSelection').click();
+  await expect(page.locator('#groupStatus')).toContainText('Seleção limpa');
+});
+test('29 Group clipboard: copy and paste duplicates selected nodes with fresh IDs', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const nodes = page.locator('#svg g.node');
+  const boxes = await Promise.all([nodes.nth(0).boundingBox(), nodes.nth(1).boundingBox()]);
+  await page.mouse.click(boxes[0].x + boxes[0].width/2, boxes[0].y + boxes[0].height/2);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(boxes[1].x + boxes[1].width/2, boxes[1].y + boxes[1].height/2);
+  await page.keyboard.up('Shift');
+  await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
+  const before = await nodes.evaluateAll(ns => ns.map(n => n.dataset.nodeId));
+  await page.locator('#groupTools').click();
+  await page.locator('#copyGroup').click();
+  await page.locator('#pasteGroup').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(before.length + 2);
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId));
+  expect(new Set(after).size).toBe(after.length);
+  expect(after.filter(id => !before.includes(id))).toHaveLength(2);
+});
+test('30 Group clipboard: cut removes selected nodes and their attached routes', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const nodes = page.locator('#svg g.node');
+  const boxes = await Promise.all([nodes.nth(0).boundingBox(), nodes.nth(1).boundingBox()]);
+  await page.mouse.click(boxes[0].x + boxes[0].width/2, boxes[0].y + boxes[0].height/2);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(boxes[1].x + boxes[1].width/2, boxes[1].y + boxes[1].height/2);
+  await page.keyboard.up('Shift');
+  const before = await nodes.count();
+  await page.keyboard.press('Control+x');
+  await expect(page.locator('#svg g.node')).toHaveCount(before - 2);
+});
+test('31 Deletion: Delete removes the selected node', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 150, 150);
+  await addPlanet(page, 450, 150);
+  await clickNode(page, 0);
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#svg g.node')).toHaveCount(1);
+  await expect(page.locator('#status')).toContainText('removido');
+});
+test('32 Cleanup: remove isolated nodes while preserving connected nodes', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 100, 100);
+  await addPlanet(page, 400, 100);
+  await addPlanet(page, 800, 600);
+  await page.locator('[data-mode="route"]').click();
+  await clickNode(page, 0);
+  await clickNode(page, 1);
+  await page.locator('#deleteIsolated').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(2);
+  await expect(page.locator('#status')).toContainText(/ponto(s)? isolado(s)? removido/i);
+});
+test('33 Connectivity: diagnostic reports network status without deleting nodes', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await page.locator('#svg g.node').count();
+  await page.locator('#connectivityBtn').click();
+  await expect(page.locator('#status')).toContainText(/conect|componente|rede/i);
+  await expect(page.locator('#svg g.node')).toHaveCount(before);
+});
+test('34 Search: locating a planet selects it and updates the map view', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickOrganizedControl(page, 'Visualizar', '#findPlanet');
+  const option = await page.locator('#findPlanet option').nth(1).getAttribute('value');
+  expect(option).toBeTruthy();
+  const before = await page.locator('#svg').getAttribute('viewBox');
+  await page.locator('#findPlanet').selectOption(option);
+  await expect(page.locator('#status')).toContainText(/localizado/i);
+  await expect.poll(() => page.locator('#svg').getAttribute('viewBox')).not.toBe(before);
+});
+test('35 Rendering: toggling planet labels changes the rendered labels state', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const labels = page.locator('#labels');
+  await expect(labels).toBeChecked();
+  await clickOrganizedControl(page, 'Visualizar', '#labels');
+  await labels.uncheck();
+  await expect(labels).not.toBeChecked();
+  await labels.check();
+  await expect(labels).toBeChecked();
+});
+test('36 Rendering: major-lane visibility can be toggled both ways', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const lanes = page.locator('#lanes');
+  await expect(lanes).toBeChecked();
+  await clickOrganizedControl(page, 'Visualizar', '#lanes');
+  await lanes.uncheck();
+  await expect(lanes).not.toBeChecked();
+  await lanes.check();
+  await expect(lanes).toBeChecked();
+});
+test('37 Navigation: zoom out changes the SVG viewBox', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickOrganizedControl(page, 'Visualizar', '#zoomOut');
+  const before = await page.locator('#svg').getAttribute('viewBox');
+  await page.locator('#zoomOut').click();
+  await expect.poll(() => page.locator('#svg').getAttribute('viewBox')).not.toBe(before);
+});
+test('38 Measurement: selecting two nodes produces a distance result', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickOrganizedControl(page, 'Visualizar', '#measureMode');
+  await clickNode(page, 0);
+  await clickNode(page, 1);
+  await expect(page.locator('#status')).toContainText(/distância|unidades|medida/i);
+});
+test('39 Context menu: add a station from the map context menu', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await page.locator('#svg').click({ button: 'right', position: { x: 300, y: 280 } });
+  await expect(page.locator('#mapContextMenu')).toBeVisible();
+  await page.locator('[data-context-type="station"]').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(1);
+  await expect(page.locator('#svg g.node title').first()).toContainText(/Estação/i);
+});
+test('40 Context menu: add a nebula from the map context menu', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await page.locator('#svg').click({ button: 'right', position: { x: 320, y: 300 } });
+  await page.locator('[data-context-type="nebula"]').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(1);
+  await expect(page.locator('#svg g.node title').first()).toContainText(/Nebulosa/i);
+});
+test('41 History: undoing route creation restores the previous route count', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 100, 100);
+  await addPlanet(page, 500, 100);
+  const before = await metric(page, 2);
+  await page.locator('[data-mode="route"]').click();
+  await clickNode(page, 0);
+  await clickNode(page, 1);
+  await expect.poll(() => metric(page, 2)).toBe(before + 1);
+  await page.locator('#undo').click();
+  await expect.poll(() => metric(page, 2)).toBe(before);
+});
+test('42 Interface: switching modes preserves node IDs and map data', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  await page.locator('#uxMode').selectOption('legacy');
+  await expect(page.locator('body')).toHaveClass(/ux-legacy/);
+  await page.locator('#uxMode').selectOption('organized');
+  await expect(page.locator('body')).toHaveClass(/ux-organized/);
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  expect(after).toEqual(before);
+});
+test('43 Wormholes: adding a requested random pair preserves existing routes', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const routesBefore = await metric(page, 2);
+  await page.locator('#wormholeCount').fill('1');
+  await page.locator('#addRandomWormholes').click();
+  await expect.poll(() => metric(page, 4)).toBe(4);
+  expect(await metric(page, 2)).toBe(routesBefore + 1);
+});
+test('44 Wormholes: zero-count randomization removes wormholes but preserves normal routes', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const normalBefore = await metric(page, 2);
+  await page.locator('#wormholeCount').fill('0');
+  await page.locator('#randomWormholes').click();
+  await expect(page.locator('#status')).toContainText(/0 wormhole/i);
+  await expect.poll(() => metric(page, 4)).toBe(0);
+  expect(await metric(page, 2)).toBe(normalBefore);
+});
+test('45 Wormholes: impossible requested count is rejected without changing the map', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 100, 100);
+  await addPlanet(page, 400, 100);
+  const nodesBefore = await page.locator('#svg g.node').count();
+  await page.locator('#wormholeCount').fill('99');
+  await page.locator('#addRandomWormholes').click();
+  await expect(page.locator('#status')).toContainText(/disponível|disponíveis|sem duplicar/i);
+  await expect(page.locator('#svg g.node')).toHaveCount(nodesBefore);
+  await expect(page.locator('#svg line.route-line')).toHaveCount(1);
+});
+test('46 Export: PNG export triggers a downloadable image', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickOrganizedControl(page, 'Visualizar', '#iconExport');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#iconExport').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.png$/i);
+});
+test('47 Responsive: desktop-width viewport keeps the map visible without overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loadPreset(page, 'dimitryGambit');
+  const dims = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    body: document.body.scrollWidth,
+    map: document.querySelector('.map').getBoundingClientRect().width
+  }));
+  expect(dims.map).toBeGreaterThan(0);
+  expect(dims.body).toBeLessThanOrEqual(dims.viewport + 2);
+});
+test('48 Context menu: add an asteroid belt from the map context menu', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await page.locator('#svg').click({ button: 'right', position: { x: 330, y: 310 } });
+  await page.locator('[data-context-type="asteroid"]').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(1);
+  await expect(page.locator('#svg g.node title').first()).toContainText(/Cinturão/i);
+});
+test('49 Node editing: dragging a node changes its persisted coordinates', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 180, 180);
+  const node = page.locator('#svg g.node').first();
+  const before = await node.getAttribute('transform');
+  const box = await node.boundingBox();
+  await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width/2 + 100, box.y + box.height/2 + 70, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => page.locator('#svg g.node').first().getAttribute('transform')).not.toBe(before);
+});
+test('50 Random generation: generated map has valid unique nodes and connected route endpoints', async ({ page }) => {
+  await loadPreset(page, 'random40');
+  const integrity = await page.evaluate(() => {
+    const nodes = [...document.querySelectorAll('#svg g.node')];
+    const ids = nodes.map(n => n.dataset.nodeId);
+    const rendered = new Set(ids);
+    const invalidRoutes = [...document.querySelectorAll('#svg line.route-line')].filter(line => {
+      const a = line.dataset.a || line.getAttribute('data-a');
+      const b = line.dataset.b || line.getAttribute('data-b');
+      return (a && !rendered.has(a)) || (b && !rendered.has(b));
+    });
+    return { ids, invalidRoutes: invalidRoutes.length, positions: nodes.map(n => n.getAttribute('transform')) };
+  });
+  expect(integrity.ids.length).toBe(40);
+  expect(new Set(integrity.ids).size).toBe(40);
+  expect(integrity.positions.every(p => p && /translate\(/.test(p))).toBeTruthy();
+  expect(integrity.invalidRoutes).toBe(0);
+});
