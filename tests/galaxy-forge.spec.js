@@ -459,8 +459,20 @@ test('30 Group clipboard: cut removes selected nodes and their attached routes',
   await page.mouse.click(boxes[1].x + boxes[1].width/2, boxes[1].y + boxes[1].height/2);
   await page.keyboard.up('Shift');
   const before = await nodes.count();
+  const removedIds = await nodes.evaluateAll(ns => ns.slice(0, 2).map(n => n.dataset.nodeId));
+  const beforeDownload = await exportCurrentMap(page, 'antes do recorte');
+  const beforeMap = JSON.parse(await fs.readFile(await beforeDownload.path(), 'utf8'));
+  expect(beforeMap.routes.some(route => removedIds.includes(route.a) || removedIds.includes(route.b))).toBeTruthy();
+
   await page.keyboard.press('Control+x');
   await expect(page.locator('#svg g.node')).toHaveCount(before - 2);
+
+  const afterDownload = await exportCurrentMap(page, 'depois do recorte');
+  const afterMap = JSON.parse(await fs.readFile(await afterDownload.path(), 'utf8'));
+  const remainingIds = new Set(afterMap.nodes.map(node => node.id));
+  expect(removedIds.every(id => !remainingIds.has(id))).toBeTruthy();
+  expect(afterMap.routes.every(route => remainingIds.has(route.a) && remainingIds.has(route.b))).toBeTruthy();
+  expect(afterMap.routes.some(route => removedIds.includes(route.a) || removedIds.includes(route.b))).toBeFalsy();
 });
 test('31 Deletion: Delete removes the selected node', async ({ page }) => {
   await loadPreset(page, 'blank');
@@ -519,12 +531,16 @@ test('34 Search: locating a planet selects it and updates the map view', async (
 test('35 Rendering: toggling planet labels changes the rendered labels state', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
   const labels = page.locator('#labels');
+  const renderedLabels = page.locator('#svg .nodeLabel, #svg .transLabel');
   await expect(labels).toBeChecked();
+  await expect(renderedLabels.first()).toBeVisible();
   await clickOrganizedControl(page, 'Visualizar', '#labels');
   await labels.uncheck();
   await expect(labels).not.toBeChecked();
+  await expect(renderedLabels.first()).toBeHidden();
   await labels.check();
   await expect(labels).toBeChecked();
+  await expect(renderedLabels.first()).toBeVisible();
 });
 test('36 Rendering: major-lane visibility can be toggled both ways', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
@@ -677,17 +693,25 @@ test('50 Random generation: generated map has valid unique nodes and connected r
     const nodes = [...document.querySelectorAll('#svg g.node')];
     const ids = nodes.map(n => n.dataset.nodeId);
     const rendered = new Set(ids);
-    const invalidRoutes = [...document.querySelectorAll('#svg line.route-line')].filter(line => {
-      const a = line.dataset.a || line.getAttribute('data-a');
-      const b = line.dataset.b || line.getAttribute('data-b');
-      return (a && !rendered.has(a)) || (b && !rendered.has(b));
-    });
-    return { ids, invalidRoutes: invalidRoutes.length, positions: nodes.map(n => n.getAttribute('transform')) };
+    const routeLines = [...document.querySelectorAll('#svg .route-line')];
+    return { ids, routeCount: routeLines.length, positions: nodes.map(n => n.getAttribute('transform')) };
   });
   expect(integrity.ids.length).toBe(40);
   expect(new Set(integrity.ids).size).toBe(40);
-  expect(integrity.positions.every(p => p && /translate\(/.test(p))).toBeTruthy();
-  expect(integrity.invalidRoutes).toBe(0);
+  expect(integrity.positions.every(p => p && /translate\\(/.test(p))).toBeTruthy();
+  expect(integrity.routeCount).toBeGreaterThan(0);
+
+  // SVG route elements do not expose endpoint IDs; validate source data via JSON.
+  const download = await exportCurrentMap(page, 'validacao estrutural do mapa aleatorio');
+  const map = JSON.parse(await fs.readFile(await download.path(), 'utf8'));
+  const nodeIds = new Set(map.nodes.map(node => node.id));
+  expect(map.routes.length).toBeGreaterThan(0);
+  for (const route of map.routes) {
+    expect(route.a, 'Toda rota precisa ter origem').toBeTruthy();
+    expect(route.b, 'Toda rota precisa ter destino').toBeTruthy();
+    expect(nodeIds.has(route.a), 'A origem da rota deve existir no mapa').toBeTruthy();
+    expect(nodeIds.has(route.b), 'O destino da rota deve existir no mapa').toBeTruthy();
+  }
 });
 test('51 Context menu: menu can always be dismissed', async ({ page }) => {
   await loadPreset(page, 'blank');
