@@ -542,15 +542,33 @@ test('35 Rendering: toggling planet labels changes the rendered labels state', a
   await expect(labels).toBeChecked();
   await expect(renderedLabels.first()).toBeVisible();
 });
-test('36 Rendering: major-lane visibility can be toggled both ways', async ({ page }) => {
-  await loadPreset(page, 'dimitryGambit');
+test('36 Rendering: major-lane visibility changes the actual route styling', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 120, 140);
+  await addPlanet(page, 420, 140);
+
+  // Create a deterministic fixture with a major hyperspace lane.
+  const download = await exportCurrentMap(page, 'fixture de grande rota');
+  const fixture = JSON.parse(await fs.readFile(await download.path(), 'utf8'));
+  expect(fixture.routes).toHaveLength(1);
+  fixture.routes[0].lane = 'Hydian Way';
+  await page.locator('#file').setInputFiles({
+    name: 'major-lane.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(fixture))
+  });
+
+  const majorRoute = page.locator('#svg .route-line').first();
+  await expect(majorRoute).toHaveAttribute('stroke-width', '3.5');
   const lanes = page.locator('#lanes');
   await expect(lanes).toBeChecked();
   await clickOrganizedControl(page, 'Visualizar', '#lanes');
   await lanes.uncheck();
   await expect(lanes).not.toBeChecked();
+  await expect(majorRoute).toHaveAttribute('stroke-width', '1.6');
   await lanes.check();
   await expect(lanes).toBeChecked();
+  await expect(majorRoute).toHaveAttribute('stroke-width', '3.5');
 });
 test('37 Navigation: zoom out changes the SVG viewBox', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
