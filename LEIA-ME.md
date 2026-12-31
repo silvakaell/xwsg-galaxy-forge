@@ -14,7 +14,7 @@ Editor independente de mapas galácticos para XWSG, feito em HTML e JavaScript. 
 
 ## Setores territoriais
 
-Selecione o rótulo de um setor no mapa para abrir suas propriedades. É possível alterar o nome e a cor, informar coordenadas X/Y ou arrastar o marcador central para reposicionar a área territorial. A divisão é recalculada pela proximidade dos centros dos setores. As alterações podem ser desfeitas/refeitas e são preservadas nos campos `sectors` e `sectorId` do JSON, inclusive após importar e exportar novamente.
+Clique em ✎ Editar setores para abrir o painel de edição, ou selecione o rótulo do setor diretamente no mapa. É possível alterar o nome e a cor, informar coordenadas X/Y ou arrastar o marcador central para reposicionar a área territorial. A divisão é recalculada pela proximidade dos centros dos setores. As alterações podem ser desfeitas/refeitas e são preservadas nos campos `sectors` e `sectorId` do JSON, inclusive após importar e exportar novamente.
 
 ## Wormholes
 
