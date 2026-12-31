@@ -1099,15 +1099,14 @@ for(let b of document.querySelectorAll('[data-template]'))b.onclick=()=>setConfi
  const hiddenTypes=new Set();
  const layerState={routes:true,sectors:sectorsVisible,labels:$('labels')?.checked??true};
  let lassoMode=false,lassoPoints=[],showGuides=false;
- const recent=[];
- const rememberAction=t=>{recent.unshift(t);if(recent.length>8)recent.pop();const out=document.getElementById('organizedRecent');if(out)out.textContent=recent.join(' · ')};
+ const rememberAction=t=>{const out=document.getElementById('organizedRecent');if(out)out.textContent=t};
  const getNodeFromTarget=t=>{const g=t?.closest?.('g.node');return g?node(g.dataset.nodeId):null};
  const screenPoint=e=>{const r=svg.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
  const worldAt=(x,y)=>({x:view[0]+x*view[2]/svg.getBoundingClientRect().width,y:view[1]+y*view[3]/svg.getBoundingClientRect().height});
  const selected=()=>m.nodes.filter(n=>selectedIds.has(n.id));
  const refresh=()=>{update();renderMap()};
  const makeButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',fn);return b};
- const panel=document.createElement('section');panel.className='organized-precision';panel.innerHTML='<div class="organized-precision-head"><strong>Ferramentas de precisão</strong><span id="organizedRecent" aria-live="polite">Selecione objetos para editar em conjunto.</span></div><div class="organized-precision-actions"></div>';
+ const panel=document.createElement('section');panel.className='organized-precision';panel.innerHTML='<div class="organized-precision-head"><strong>Ferramentas de precisão</strong><span id="organizedRecent" aria-live="polite">Nenhuma ação recente.</span></div><div class="organized-precision-actions"></div>';
  const actions=panel.querySelector('.organized-precision-actions');
  const add=(label,fn)=>actions.appendChild(makeButton(label,fn));
  add('Selecionar tudo visível',()=>{selectedIds=new Set(m.nodes.filter(n=>!hiddenTypes.has(n.type)).map(n=>n.id));sel=selectedIds.size?{kind:'node',id:[...selectedIds][0]}:null;refresh();rememberAction('Objetos visíveis selecionados')});
