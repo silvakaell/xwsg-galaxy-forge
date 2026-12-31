@@ -25,11 +25,21 @@ const UI_ACTIONS = [
   ['Grupo', '#groupTools', async p => { await p.locator('#groupTools').click(); return await p.locator('#groupPanel').isVisible(); }],
   ['Medir', '#measureMode', async p => { await p.locator('#measureMode').click(); return await p.locator('#measureMode').evaluate(e => e.classList.contains('active')); }],
   ['Nomes', '#labels', async p => { const before = await p.locator('#labels').isChecked(); await p.locator('#labels').click(); return before !== await p.locator('#labels').isChecked(); }],
-  ['Randomizar wormholes', '#randomWormholes', async p => { await p.locator('#wormholeCount').fill('2'); await p.locator('#randomWormholes').click(); await expect.poll(() => metric(p, 4)).toBe(2); return true; }],
-  ['Adicionar wormholes aleatórios', '#addRandomWormholes', async p => { const before = await metric(p, 4); await p.locator('#wormholeCount').fill('1'); await p.locator('#addRandomWormholes').click(); await expect.poll(() => metric(p, 4)).toBe(before + 1); return true; }]
+  ['Randomizar wormholes', '#randomWormholes', async p => { await openOrganizedMenu(p, 'Editar'); await p.locator('#wormholeCount').fill('2'); await p.locator('#randomWormholes').click(); await expect.poll(() => metric(p, 4)).toBe(2); return true; }],
+  ['Adicionar wormholes aleatórios', '#addRandomWormholes', async p => { await openOrganizedMenu(p, 'Editar'); const before = await metric(p, 4); await p.locator('#wormholeCount').fill('1'); await p.locator('#addRandomWormholes').click(); await expect.poll(() => metric(p, 4)).toBe(before + 1); return true; }]
 ];
 
+async function openOrganizedMenu(page, name) {
+  const organized = await page.locator('body').evaluate(el => el.classList.contains('ux-organized'));
+  if (!organized) return;
+  const summary = page.locator('.ux-menubar .ux-menu > summary').filter({ hasText: name });
+  if (await summary.count()) {
+    const details = summary.locator('..');
+    if (!(await details.evaluate(el => el.open))) await summary.click();
+  }
+}
 async function loadPreset(page, value) {
+  await openOrganizedMenu(page, 'Mapa');
   await page.locator('#preset').selectOption(value);
   await page.locator('#reset').click();
   if (value === 'blank') {
@@ -179,12 +189,14 @@ for (let i = 0; i < 6; i++) {
   test(`Persistence and history: save, undo and restore ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'blank');
     await addPlanet(page, 110 + i * 15, 140);
+    await openOrganizedMenu(page, 'Arquivo');
     await page.locator('#save').click();
     const savedCount = await metric(page, 0);
     await addPlanet(page, 350, 320);
     await page.locator('#undo').click();
     await expect.poll(() => metric(page, 0)).toBe(savedCount);
     await addPlanet(page, 500, 420);
+    await openOrganizedMenu(page, 'Arquivo');
     await page.locator('#import').click();
     await expect.poll(() => metric(page, 0)).toBe(savedCount);
     expect(await page.locator('#svg g.node').count()).toBe(savedCount);
@@ -249,6 +261,7 @@ for (const [value, expectedPlanets] of INTEGRITY_CASES) {
   });
 }
 test('Themes: all four visual themes preserve the current map', async ({ page }) => {
+  await openOrganizedMenu(page, 'Arquivo');
   const before = await page.locator('#svg g.node').count();
   for (const theme of THEMES) {
     await page.locator('#themeSelect').selectOption(theme);
