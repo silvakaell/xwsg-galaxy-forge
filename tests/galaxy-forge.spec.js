@@ -1028,7 +1028,7 @@ test('71 Sectors: adding a sector assigns planets and preserves node coordinates
   for (const node of map.nodes) node.sectorId = 'nucleus';
   await uploadMapFixture(page, map);
   const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
-  await page.locator('#svg').click({ button: 'right', position: { x: 850, y: 600 } });
+  await page.locator('#svg').click({ button: 'right', position: { x: 50, y: 500 } });
   await expect(page.locator('#contextAddSector')).toBeVisible();
   await page.locator('#contextAddSector').click();
   await expect(page.locator('#status')).toContainText(/Setor .* adicionado/i);
@@ -1059,15 +1059,24 @@ test('72 Sectors: deleting one sector redistributes the remaining sectors and ke
   expect(exported.nodes.filter(n => n.type === 'planet').every(n => n.sectorId === remainingSector)).toBeTruthy();
 });
 
+async function rightClickMapCoordinates(page, x, y) {
+  const screen = await page.locator('#svg').evaluate((svg, point) => {
+    const p = svg.createSVGPoint();
+    p.x = point.x;
+    p.y = point.y;
+    const transformed = p.matrixTransform(svg.getScreenCTM());
+    return { x: transformed.x, y: transformed.y };
+  }, { x, y });
+  await page.mouse.click(screen.x, screen.y, { button: 'right' });
+}
+
 test('73 Sectors: the final remaining sector cannot be deleted', async ({ page }) => {
   const map = sixPlanetSectorMap();
   map.sectors = [map.sectors[0]];
   for (const node of map.nodes) node.sectorId = 'nucleus';
   await uploadMapFixture(page, map);
   await clickOrganizedControl(page, 'Visualizar', '#editSectors');
-  const label = page.locator('#svg .sectorLabel').first();
-  const box = await label.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  await rightClickMapCoordinates(page, map.sectors[0].x, map.sectors[0].y);
   await expect(page.locator('#contextDeleteSector')).toBeVisible();
   await page.locator('#contextDeleteSector').click();
   await expect(page.locator('#status')).toContainText(/Não é possível excluir o último setor/i);
