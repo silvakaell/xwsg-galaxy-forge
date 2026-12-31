@@ -1091,7 +1091,7 @@ for(let b of document.querySelectorAll('[data-template]'))b.onclick=()=>setConfi
  const body=document.body,svg=$('svg');
  if((!body.classList.contains('ux-organized')&&!body.classList.contains('ux-legacy'))||!svg)return;
  const ns='http://www.w3.org/2000/svg';
- let middlePan=null,marquee=null,routeDrag=null,guideLayer=null,selectionBox=null;
+ let middlePan=null,marquee=null,routeDrag=null,pendingRoute=null,guideLayer=null,selectionBox=null;
  const locked=new Set();
  // Node locks are editor-session state, not map data; never carry them into a newly loaded map.
  window.addEventListener('galaxy-forge-map-installed',()=>{locked.clear();rememberAction('Bloqueios redefinidos para o novo mapa')});
@@ -1162,12 +1162,27 @@ for(let b of document.querySelectorAll('[data-template]'))b.onclick=()=>setConfi
   const p=worldAt(...Object.values(screenPoint(e)));
   const n=m.nodes.reduce((best,x)=>Math.hypot(x.x-p.x,x.y-p.y)<(best?Math.hypot(best.x-p.x,best.y-p.y):Infinity)?x:best,null);
   if(!n)return;
-  if(e.shiftKey&&mode==='select'){e.preventDefault();e.stopImmediatePropagation();routeDrag={from:n.id,pointer:e.pointerId};const line=document.createElementNS(ns,'line');line.setAttribute('stroke','#70e4aa');line.setAttribute('stroke-width','5');line.setAttribute('stroke-dasharray','9 6');line.setAttribute('pointer-events','none');line.id='organizedRoutePreview';svg.appendChild(line);svg.setPointerCapture(e.pointerId);return}
+  if(e.shiftKey&&mode==='select'){pendingRoute={from:n.id,pointer:e.pointerId,x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);return}
   if(e.altKey&&mode==='select'&&!locked.has(n.id)){e.preventDefault();e.stopImmediatePropagation();checkpoint();const id='node-'+Date.now().toString(36)+'-'+(++seq),copy={...n,id,name:n.name+' (cópia)',x:Math.round(n.x+45),y:Math.round(n.y+45)};m.nodes.push(copy);const linked=m.routes.filter(r=>r.a===n.id||r.b===n.id).map(r=>({...r,a:r.a===n.id?id:r.a,b:r.b===n.id?id:r.b}));m.routes.push(...linked);selectedIds=new Set([id]);sel={kind:'node',id};const q=worldAt(...Object.values(screenPoint(e)));drag={id,dx:q.x-copy.x,dy:q.y-copy.y,startX:copy.x,startY:copy.y,changed:true};svg.setPointerCapture(e.pointerId);refresh();rememberAction('Objeto duplicado');return}
  },true);
- svg.addEventListener('pointermove',e=>{if(!routeDrag)return;const p=worldAt(...Object.values(screenPoint(e))),line=document.getElementById('organizedRoutePreview');if(line){line.setAttribute('x1',node(routeDrag.from).x);line.setAttribute('y1',node(routeDrag.from).y);line.setAttribute('x2',p.x);line.setAttribute('y2',p.y)}},true);
- svg.addEventListener('pointerup',e=>{if(!routeDrag)return;const p=worldAt(...Object.values(screenPoint(e))),target=m.nodes.reduce((best,n)=>{const d=Math.hypot(n.x-p.x,n.y-p.y);return d<Math.max(34,view[2]/svg.getBoundingClientRect().width*24)&&(!best||d<best.d)?{n,d}:best},null);const from=routeDrag.from;document.getElementById('organizedRoutePreview')?.remove();routeDrag=null;if(target&&target.n.id!==from&&idx(from,target.n.id)<0){checkpoint();m.routes.push({a:from,b:target.n.id,cost:1,type:'normal'});sel={kind:'route',a:from,b:target.n.id};selectedIds.clear();refresh();say('Rota criada por arraste.');rememberAction('Rota criada')}else say('Conexão cancelada ou já existente.')},true);
- svg.addEventListener('pointercancel',()=>{routeDrag=null;document.getElementById('organizedRoutePreview')?.remove()},true);
+ svg.addEventListener('pointermove',e=>{
+  if(pendingRoute&&pendingRoute.pointer===e.pointerId&&Math.hypot(e.clientX-pendingRoute.x,e.clientY-pendingRoute.y)>6){
+   routeDrag={from:pendingRoute.from,pointer:e.pointerId};pendingRoute=null;
+   const line=document.createElementNS(ns,'line');line.setAttribute('stroke','#70e4aa');line.setAttribute('stroke-width','5');line.setAttribute('stroke-dasharray','9 6');line.setAttribute('pointer-events','none');line.id='organizedRoutePreview';svg.appendChild(line);
+  }
+  if(!routeDrag||routeDrag.pointer!==e.pointerId)return;
+  const p=worldAt(...Object.values(screenPoint(e))),line=document.getElementById('organizedRoutePreview');
+  if(line){line.setAttribute('x1',node(routeDrag.from).x);line.setAttribute('y1',node(routeDrag.from).y);line.setAttribute('x2',p.x);line.setAttribute('y2',p.y)}
+ },true);
+ svg.addEventListener('pointerup',e=>{
+  if(pendingRoute&&pendingRoute.pointer===e.pointerId){pendingRoute=null;return}
+  if(!routeDrag||routeDrag.pointer!==e.pointerId)return;
+  const p=worldAt(...Object.values(screenPoint(e))),target=m.nodes.reduce((best,n)=>{const d=Math.hypot(n.x-p.x,n.y-p.y);return d<Math.max(34,view[2]/svg.getBoundingClientRect().width*24)&&(!best||d<best.d)?{n,d}:best},null);
+  const from=routeDrag.from;document.getElementById('organizedRoutePreview')?.remove();routeDrag=null;
+  if(target&&target.n.id!==from&&idx(from,target.n.id)<0){checkpoint();m.routes.push({a:from,b:target.n.id,cost:1,type:'normal'});sel={kind:'route',a:from,b:target.n.id};selectedIds.clear();refresh();say('Rota criada por arraste.');rememberAction('Rota criada')}
+  else say('Conexão cancelada ou já existente.');
+ },true);
+ svg.addEventListener('pointercancel',e=>{if(pendingRoute?.pointer===e.pointerId)pendingRoute=null;if(routeDrag?.pointer===e.pointerId)routeDrag=null;document.getElementById('organizedRoutePreview')?.remove()},true);
  // Locked objects are intercepted before the shared editor's drag handler.
  svg.addEventListener('pointerdown',e=>{if(e.button!==0||mode!=='select')return;const g=e.target.closest?.('g.node');if(!g)return;const p=worldAt(...Object.values(screenPoint(e))),n=m.nodes.reduce((best,x)=>Math.hypot(x.x-p.x,x.y-p.y)<(best?Math.hypot(best.x-p.x,best.y-p.y):Infinity)?x:best,null);if(n&&locked.has(n.id)){e.preventDefault();e.stopImmediatePropagation();if(e.shiftKey||e.ctrlKey||e.metaKey){selectedIds.has(n.id)?selectedIds.delete(n.id):selectedIds.add(n.id)}else if(!selectedIds.has(n.id)){selectedIds.clear();selectedIds.add(n.id)}sel=selectedIds.size?{kind:'node',id:n.id}:null;$('groupStatus').textContent=selectedIds.size+' elemento(s) selecionado(s).';props();renderMap();say(n.name+' está bloqueado. Você pode desbloqueá-lo pelo painel de precisão.');}},true);
  // Marquee selection by dragging an empty canvas area.
