@@ -80,6 +80,8 @@ test.beforeEach(async ({ page }) => {
   page.on('dialog', d => d.accept());
   await page.goto('/');
   await expect(page.locator('#svg')).toBeVisible();
+  // In Organized mode the scenario selector is inside the collapsed Mapa menu.
+  await openOrganizedMenu(page, 'Mapa');
   await expect(page.locator('#preset')).toBeVisible();
 });
 test.afterEach(async ({ page }) => {
