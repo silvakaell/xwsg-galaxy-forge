@@ -1,0 +1,211 @@
+const { test, expect } = require('@playwright/test');
+
+const PRESETS = [
+  ['Mapa vazio', 'blank'],
+  ['Dimitry Gambit', 'dimitryGambit'],
+  ["Morali's Canyon", 'moralisCanyon'],
+  ['Corredores cruzados', 'corredores'],
+  ['Fronteiras fortificadas', 'fronteiras'],
+  ['Anel e guerra de manobra', 'anel'],
+  ...Array.from({ length: 16 }, (_, i) => [`Mapa randomizado ${String(i + 1).padStart(2, '0')}`, `map${String(i + 1).padStart(2, '0')}`]),
+  ...['alpha', 'beta', 'gamma', 'delta'].map(x => [`Playtest radial ${x}`, `playtest-${x}`]),
+  ...['alpha', 'beta', 'delta', 'gamma'].map(x => [`Playtest linear ${x}`, `linear-${x}`])
+];
+const RANDOM_SIZES = [20, 28, 32, 40, 70, 100];
+const THEMES = ['night', 'imperial', 'rebel', 'mercenary'];
+const UI_ACTIONS = [
+  ['Zoom +', '#zoomIn', async p => { const before = await p.locator('#svg').getAttribute('viewBox'); await p.locator('#zoomIn').click(); return before !== await p.locator('#svg').getAttribute('viewBox'); }],
+  ['Zoom −', '#zoomOut', async p => { const before = await p.locator('#svg').getAttribute('viewBox'); await p.locator('#zoomOut').click(); return before !== await p.locator('#svg').getAttribute('viewBox'); }],
+  ['Enquadrar', '#fit', async p => { await p.locator('#fit').click(); return !!(await p.locator('#svg').getAttribute('viewBox')); }],
+  ['Grade', '#gridToggle', async p => { const before = await p.locator('#svg line').count(); await p.locator('#gridToggle').click(); return (await p.locator('#svg line').count()) !== before; }],
+  ['Setores', '#sectorToggle', async p => { const before = await p.locator('#sectorToggle').textContent(); await p.locator('#sectorToggle').click(); return before !== await p.locator('#sectorToggle').textContent(); }],
+  ['Revelar wormholes', '#toggleWormholes', async p => { const before = await p.locator('#toggleWormholes').textContent(); await p.locator('#toggleWormholes').click(); return before !== await p.locator('#toggleWormholes').textContent(); }],
+  ['Apenas planetas', '#planetOnlyView', async p => { await p.locator('#planetOnlyView').click(); return await p.locator('#planetOnlyView').evaluate(e => e.classList.contains('active')); }],
+  ['Grupo', '#groupTools', async p => { await p.locator('#groupTools').click(); return await p.locator('#groupPanel').isVisible(); }],
+  ['Medir', '#measureMode', async p => { await p.locator('#measureMode').click(); return await p.locator('#measureMode').evaluate(e => e.classList.contains('active')); }],
+  ['Nomes', '#labels', async p => { const before = await p.locator('#labels').isChecked(); await p.locator('#labels').click(); return before !== await p.locator('#labels').isChecked(); }]
+];
+
+async function loadPreset(page, value) {
+  await page.locator('#preset').selectOption(value);
+  await page.locator('#reset').click();
+  if (value === 'blank') {
+    await expect(page.locator('#svg g.node')).toHaveCount(0);
+  } else {
+    await page.waitForFunction(() => document.querySelectorAll('#svg g.node').length > 0, null, { timeout: 15000 });
+  }
+}
+async function metric(page, index) {
+  return Number((await page.locator('#metrics .metric').nth(index).locator('b').textContent()).trim());
+}
+async function addPlanet(page, x, y) {
+  await page.locator('[data-mode="planet"]').click();
+  await page.locator('#svg').click({ position: { x, y } });
+}
+async function clickNode(page, index) {
+  await page.locator('#svg g.node').nth(index).click();
+}
+
+test.beforeEach(async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  await page.goto('/');
+  await expect(page.locator('#svg')).toBeVisible();
+  await expect(page.locator('#preset')).toBeVisible();
+});
+
+// 1–30: every library preset, including the blank construction canvas.
+for (const [label, value] of PRESETS) {
+  test(`Preset: ${label} loads without corrupting the SVG`, async ({ page }) => {
+    await loadPreset(page, value);
+    const ids = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every(Boolean)).toBeTruthy();
+    expect(await page.locator('#metrics .metric').count()).toBe(6);
+    expect(await page.locator('#status').textContent()).not.toMatch(/error|exception|undefined/i);
+  });
+}
+
+// 31–36: exact random map sizes.
+for (const size of RANDOM_SIZES) {
+  test(`Random map: generates exactly ${size} planets`, async ({ page }) => {
+    await loadPreset(page, `random${size}`);
+    expect(await metric(page, 0)).toBe(size);
+    expect(await page.locator('#svg g.node').count()).toBeGreaterThanOrEqual(size);
+  });
+}
+
+// 37–40: theme switching must not break the editor.
+for (const theme of THEMES) {
+  test(`Theme: ${theme} can be applied without losing map nodes`, async ({ page }) => {
+    const before = await page.locator('#svg g.node').count();
+    await page.locator('#themeSelect').selectOption(theme);
+    await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
+    expect(await page.locator('#svg g.node').count()).toBe(before);
+  });
+}
+
+// 41–50: toolbar buttons and visibility toggles.
+for (const [label, selector, action] of UI_ACTIONS) {
+  test(`Toolbar: ${label} responds to interaction`, async ({ page }) => {
+    await loadPreset(page, 'dimitryGambit');
+    expect(await action(page)).toBeTruthy();
+  });
+}
+
+// 51–58: create planets manually in eight independent canvas locations.
+for (let i = 0; i < 8; i++) {
+  test(`Manual construction: planet placement ${i + 1}`, async ({ page }) => {
+    await loadPreset(page, 'blank');
+    const before = await metric(page, 0);
+    await addPlanet(page, 90 + (i % 4) * 150, 100 + Math.floor(i / 4) * 180);
+    await expect.poll(() => metric(page, 0)).toBe(before + 1);
+    expect(await page.locator('#svg g.node').count()).toBe(1);
+  });
+}
+
+// 59–66: create an actual route between two manually placed planets.
+for (let i = 0; i < 8; i++) {
+  test(`Route editing: create conventional connection ${i + 1}`, async ({ page }) => {
+    await loadPreset(page, 'blank');
+    await addPlanet(page, 120, 130);
+    await addPlanet(page, 360 + i * 12, 310);
+    expect(await metric(page, 2)).toBe(0);
+    await page.locator('[data-mode="route"]').click();
+    await clickNode(page, 0);
+    await clickNode(page, 1);
+    await expect.poll(() => metric(page, 2)).toBe(1);
+    expect(await page.locator('#status').textContent()).toMatch(/rota criada/i);
+  });
+}
+
+// 67–72: shortest-path mode on a known two-node network.
+for (let i = 0; i < 6; i++) {
+  test(`Pathfinding: route between two nodes ${i + 1}`, async ({ page }) => {
+    await loadPreset(page, 'blank');
+    await addPlanet(page, 130, 140);
+    await addPlanet(page, 380 + i * 10, 320);
+    await page.locator('[data-mode="route"]').click();
+    await clickNode(page, 0);
+    await clickNode(page, 1);
+    await page.locator('[data-mode="path"]').click();
+    await clickNode(page, 0);
+    await clickNode(page, 1);
+    await expect(page.locator('#status')).toContainText(/Percurso/i);
+  });
+}
+
+// 73–78: local save/restore and undo/redo.
+for (let i = 0; i < 6; i++) {
+  test(`Persistence and history: save, undo and restore ${i + 1}`, async ({ page }) => {
+    await loadPreset(page, 'blank');
+    await addPlanet(page, 110 + i * 15, 140);
+    await page.locator('#save').click();
+    const savedCount = await metric(page, 0);
+    await addPlanet(page, 350, 320);
+    await page.locator('#undo').click();
+    await expect.poll(() => metric(page, 0)).toBe(savedCount);
+    await addPlanet(page, 500, 420);
+    await page.locator('#import').click();
+    await expect.poll(() => metric(page, 0)).toBe(savedCount);
+    expect(await page.locator('#svg g.node').count()).toBe(savedCount);
+  });
+}
+
+// 79–82: mobile/tablet layout must keep the editor inside the viewport.
+for (const width of [360, 390, 768, 1024]) {
+  test(`Responsive layout: viewport width ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await loadPreset(page, 'dimitryGambit');
+    const dims = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      body: document.body.scrollWidth,
+      map: document.querySelector('.map').getBoundingClientRect().width
+    }));
+    expect(dims.map).toBeGreaterThan(0);
+    expect(dims.body).toBeLessThanOrEqual(dims.viewport + 2);
+  });
+}
+
+// 83–86: multi-selection and group actions.
+for (let i = 0; i < 4; i++) {
+  test(`Group editing: selection and panel ${i + 1}`, async ({ page }) => {
+    await loadPreset(page, 'dimitryGambit');
+    await page.locator('#svg g.node').nth(i).click();
+    await page.locator('#svg g.node').nth(i + 1).click({ modifiers: ['Shift'] });
+    await page.locator('#groupTools').click();
+    await expect(page.locator('#groupPanel')).toBeVisible();
+    await expect(page.locator('#groupStatus')).toContainText(/selecionado/i);
+  });
+}
+
+// 87–90: sector visibility and sector editing.
+for (let i = 0; i < 4; i++) {
+  test(`Sector tools: visibility and properties ${i + 1}`, async ({ page }) => {
+    await loadPreset(page, 'dimitryGambit');
+    await page.locator('#editSectors').click();
+    await expect(page.locator('#props')).toContainText(/setor/i);
+    const before = await page.locator('#sectorToggle').textContent();
+    await page.locator('#sectorToggle').click();
+    expect(await page.locator('#sectorToggle').textContent()).not.toBe(before);
+  });
+}
+
+// 91–100: serialized map integrity after loading representative maps.
+const INTEGRITY_CASES = [
+  ['blank', 0], ['dimitryGambit', 32], ['moralisCanyon', 36],
+  ['random20', 20], ['random28', 28], ['random32', 32],
+  ['random40', 40], ['random70', 70], ['random100', 100], ['map13', null]
+];
+for (const [value, expectedPlanets] of INTEGRITY_CASES) {
+  test(`Map integrity: ${value} keeps unique nodes and valid metrics`, async ({ page }) => {
+    await loadPreset(page, value);
+    const ids = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId));
+    expect(new Set(ids).size).toBe(ids.length);
+    if (expectedPlanets !== null) expect(await metric(page, 0)).toBe(expectedPlanets);
+    for (const n of await page.locator('#svg g.node').all()) {
+      const box = await n.boundingBox();
+      expect(box).not.toBeNull();
+      expect(Number.isFinite(box.x) && Number.isFinite(box.y)).toBeTruthy();
+    }
+  });
+}
