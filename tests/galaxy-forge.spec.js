@@ -1765,7 +1765,7 @@ test('123 Generator templates: balanced template fills its expected campaign set
   await expect(page.locator('#gName')).toHaveValue('Balanced Strategic · 48 planetas');
   await expect(page.locator('#gCount')).toHaveValue('48');
   await expect(page.locator('#gGroups')).toHaveValue('6');
-  await expect(page.locator('#gLayout')).toHaveValue('double');
+  await expect(page.locator('#gLayout')).toHaveValue('crossed');
   await expect(page.locator('#gWorm')).toHaveValue('1');
 });
 
@@ -1909,6 +1909,7 @@ test('137 Layer control: planet labels can be hidden and restored', async ({ pag
 });
 
 test('138 Layer control: major-lane visibility can be toggled both ways', async ({ page }) => {
+  await openOrganizedMenu(page, 'Visualizar');
   const lanes = page.locator('#lanes');
   await expect(lanes).toBeChecked();
   await lanes.uncheck();
@@ -1923,6 +1924,7 @@ test('139 Layer control: sector visibility toggles without changing sector data'
   const toggle = page.locator('#sectorToggle');
   await toggle.click();
   await expect(toggle).not.toHaveClass(/active/);
+  await openOrganizedMenu(page, 'Visualizar');
   await toggle.click();
   await expect(toggle).toHaveClass(/active/);
   const after = await readExportedMap(page, 'setores depois da alternancia');
@@ -1935,6 +1937,7 @@ test('140 Precision control: measurement mode can be enabled and disabled', asyn
   const measure = page.locator('#measureMode');
   await measure.click();
   await expect(measure).toHaveClass(/active/);
+  await openOrganizedMenu(page, 'Visualizar');
   await measure.click();
   await expect(measure).not.toHaveClass(/active/);
 });
