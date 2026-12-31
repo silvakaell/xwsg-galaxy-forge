@@ -6,11 +6,19 @@ const pageErrors = new WeakMap();
 async function openOrganizedMenu(page, name) {
   const organized = await page.locator('body').evaluate(el => el.classList.contains('ux-organized'));
   if (!organized) return;
-  const summary = page.locator('.ux-menubar .ux-menu > summary').filter({ hasText: name });
-  if (await summary.count()) {
-    const details = summary.locator('xpath=..');
-    if (!(await details.evaluate(el => el.open))) await summary.click();
+  const summary = page.locator('.ux-menubar .ux-menu > summary').getByText(name, { exact: true });
+  await expect(summary, `O menu Organized "${name}" deve existir`).toHaveCount(1);
+  const details = summary.locator('xpath=..');
+  if (!(await details.evaluate(el => el.open))) await summary.click();
+  await expect.poll(() => details.evaluate(el => el.open)).toBe(true);
+}
+async function clickOrganizedControl(page, menuName, selector) {
+  const organized = await page.locator('body').evaluate(el => el.classList.contains('ux-organized'));
+  if (organized) {
+    await openOrganizedMenu(page, menuName);
+    await expect(page.locator(selector), `Controle ${selector} deve estar visível no menu "${menuName}"`).toBeVisible();
   }
+  await page.locator(selector).click();
 }
 async function loadPreset(page, value) {
   await openOrganizedMenu(page, 'Mapa');
@@ -156,7 +164,7 @@ test('11 Wormhole editing: create a special connection', async ({ page }) => {
   await clickNode(page, 1);
   await clickNode(page, 2);
   await expect.poll(() => metric(page, 4)).toBe(1);
-  await page.locator('#toggleWormholes').click();
+  await clickOrganizedControl(page, 'Visualizar', '#toggleWormholes');
   await expect(page.locator('#toggleWormholes')).toContainText(/Ocultar wormholes/i);
 });
 test('12 Pathfinding: calculate a route between connected nodes', async ({ page }) => {
@@ -197,16 +205,16 @@ test('15 Group editing: multi-selection opens the group panel', async ({ page })
   await loadPreset(page, 'dimitryGambit');
   await page.locator('#svg g.node').nth(0).click();
   await page.locator('#svg g.node').nth(1).click({ modifiers: ['Shift'] });
-  await page.locator('#groupTools').click();
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
   await expect(page.locator('#groupPanel')).toBeVisible();
   await expect(page.locator('#groupStatus')).toContainText(/selecionado/i);
 });
 test('16 Sector tools: edit mode and visibility toggle work', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
-  await page.locator('#editSectors').click();
+  await clickOrganizedControl(page, 'Visualizar', '#editSectors');
   await expect(page.locator('#props')).toContainText(/setor/i);
   const before = await page.locator('#sectorToggle').textContent();
-  await page.locator('#sectorToggle').click();
+  await clickOrganizedControl(page, 'Visualizar', '#sectorToggle');
   expect(await page.locator('#sectorToggle').textContent()).not.toBe(before);
 });
 
@@ -287,9 +295,9 @@ test('22 Wormhole generation: randomize the requested count', async ({ page }) =
 });
 test('23 View controls: planet-only view and measurement mode respond', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
-  await page.locator('#planetOnlyView').click();
+  await clickOrganizedControl(page, 'Visualizar', '#planetOnlyView');
   await expect(page.locator('#planetOnlyView')).toHaveClass(/active/);
-  await page.locator('#measureMode').click();
+  await clickOrganizedControl(page, 'Visualizar', '#measureMode');
   await expect(page.locator('#measureMode')).toHaveClass(/active/);
   const lasso = page.getByRole('button', { name: 'Seleção por laço: ligar/desligar', exact: true });
   await lasso.click();
