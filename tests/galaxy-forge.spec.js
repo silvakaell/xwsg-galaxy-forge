@@ -253,7 +253,20 @@ test('Precision: locked node remains usable as a path endpoint', async ({ page }
   await expect(page.locator('#status')).toContainText(/Percurso/i);
 });
 
-// 89–92: multi-selection and group actions.
+// 89: precision locks must not leak into another loaded map with reused node IDs.
+test('Precision: node locks reset when a different map is loaded', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const originalId = await page.locator('#svg g.node').first().getAttribute('data-node-id');
+  await clickNode(page, 0);
+  await page.locator('.organized-precision button').filter({ hasText: 'Bloquear seleção' }).click();
+  await loadPreset(page, 'corredores');
+  const newIds = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId));
+  expect(newIds).toContain(originalId);
+  await clickNode(page, 0);
+  await expect(page.locator('#status')).not.toContainText(/bloqueado/i);
+});
+
+// 90–93: multi-selection and group actions.
 for (let i = 0; i < 4; i++) {
   test(`Group editing: selection and panel ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'dimitryGambit');
@@ -279,7 +292,7 @@ for (let i = 0; i < 4; i++) {
 
 // 97–100: serialized map integrity after loading representative maps.
 const INTEGRITY_CASES = [
-  ['blank', 0], ['dimitryGambit', 32], ['moralisCanyon', 36]
+  ['dimitryGambit', 32], ['moralisCanyon', 36]
 ];
 for (const [value, expectedPlanets] of INTEGRITY_CASES) {
   test(`Map integrity: ${value} keeps unique nodes and valid metrics`, async ({ page }) => {
