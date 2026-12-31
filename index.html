@@ -1091,9 +1091,14 @@ for(let b of document.querySelectorAll('[data-template]'))b.onclick=()=>setConfi
  const ns='http://www.w3.org/2000/svg';
  let middlePan=null,marquee=null,routeDrag=null,guideLayer=null,selectionBox=null;
  const locked=new Set();
+ // State required by the precision tools. These were previously referenced
+ // without initialization, causing ReferenceErrors on the first editor redraw.
+ const hiddenTypes=new Set();
+ const layerState={routes:true,sectors:sectorsVisible,labels:$('labels')?.checked??true};
+ let lassoMode=false,lassoPoints=[],showGuides=false;
  const recent=[];
  const rememberAction=t=>{recent.unshift(t);if(recent.length>8)recent.pop();const out=document.getElementById('organizedRecent');if(out)out.textContent=recent.join(' · ')};
- const getNodeFromTarget=t=>{const g=t?.closest?.('g.node');if(!g)return null;const tr=g.getAttribute('transform')||'',m=tr.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)/);if(!m)return null;const x=+m[1],y=+m[2];return m.nodes?.find(n=>n.x===x&&n.y===y)||m.nodes.find(n=>Math.abs(n.x-x)<.01&&Math.abs(n.y-y)<.01)||null};
+ const getNodeFromTarget=t=>{const g=t?.closest?.('g.node');return g?node(g.dataset.nodeId):null};
  const screenPoint=e=>{const r=svg.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
  const worldAt=(x,y)=>({x:view[0]+x*view[2]/svg.getBoundingClientRect().width,y:view[1]+y*view[3]/svg.getBoundingClientRect().height});
  const selected=()=>m.nodes.filter(n=>selectedIds.has(n.id));
@@ -1160,9 +1165,9 @@ for(let b of document.querySelectorAll('[data-template]'))b.onclick=()=>setConfi
  // Locked objects are intercepted before the shared editor's drag handler.
  svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;const g=e.target.closest?.('g.node');if(!g)return;const p=worldAt(...Object.values(screenPoint(e))),n=m.nodes.reduce((best,x)=>Math.hypot(x.x-p.x,x.y-p.y)<(best?Math.hypot(best.x-p.x,best.y-p.y):Infinity)?x:best,null);if(n&&locked.has(n.id)){e.preventDefault();e.stopImmediatePropagation();say(n.name+' está bloqueado.');}},true);
  // Marquee selection by dragging an empty canvas area.
- svg.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest?.('g.node')||e.target.closest?.('.routehit')||e.shiftKey||e.altKey)return;const p=screenPoint(e);e.preventDefault();e.stopImmediatePropagation();marquee={x:p.x,y:p.y,add:e.ctrlKey||e.metaKey};selectionBox=document.createElement('div');selectionBox.className='organized-selection-box';Object.assign(selectionBox.style,{left:p.x+'px',top:p.y+'px',width:'0px',height:'0px'});const wrap=svg.parentElement;wrap.appendChild(selectionBox);svg.setPointerCapture(e.pointerId)},true);
+ svg.addEventListener('pointerdown',e=>{if(e.button!==0||lassoMode||e.target.closest?.('g.node')||e.target.closest?.('.routehit')||e.shiftKey||e.altKey)return;const p=screenPoint(e);e.preventDefault();e.stopImmediatePropagation();marquee={x:p.x,y:p.y,add:e.ctrlKey||e.metaKey};selectionBox=document.createElement('div');selectionBox.className='organized-selection-box';Object.assign(selectionBox.style,{left:p.x+'px',top:p.y+'px',width:'0px',height:'0px'});const wrap=svg.parentElement;wrap.appendChild(selectionBox);svg.setPointerCapture(e.pointerId)},true);
  svg.addEventListener('pointermove',e=>{if(!marquee||!selectionBox)return;e.preventDefault();e.stopImmediatePropagation();const p=screenPoint(e),x=Math.min(p.x,marquee.x),y=Math.min(p.y,marquee.y);Object.assign(selectionBox.style,{left:x+'px',top:y+'px',width:Math.abs(p.x-marquee.x)+'px',height:Math.abs(p.y-marquee.y)+'px'})},true);
- svg.addEventListener('pointerup',e=>{if(!marquee)return;e.preventDefault();e.stopImmediatePropagation();const p=screenPoint(e),r={l:Math.min(p.x,marquee.x),r:Math.max(p.x,marquee.x),t:Math.min(p.y,marquee.y),b:Math.max(p.y,marquee.y)},rect=svg.getBoundingClientRect();const hits=m.nodes.filter(n=>{const x=(n.x-view[0])*rect.width/view[2],y=(n.y-view[1])*rect.height/view[3];return x>=r.l&&x<=r.r&&y>=r.t&&y<=r.b}).map(n=>n.id);if(!marquee.add)selectedIds.clear();hits.forEach(id=>selectedIds.add(id));sel=hits.length?{kind:'node',id:hits[0]}:sel;selectionBox?.remove();selectionBox=null;marquee=null;refresh();say(hits.length+' nó(s) selecionado(s).')},true);
+ svg.addEventListener('pointerup',e=>{if(!marquee)return;e.preventDefault();e.stopImmediatePropagation();const p=screenPoint(e),r={l:Math.min(p.x,marquee.x),r:Math.max(p.x,marquee.x),t:Math.min(p.y,marquee.y),b:Math.max(p.y,marquee.y)},rect=svg.getBoundingClientRect();const hits=m.nodes.filter(n=>{const x=(n.x-view[0])*rect.width/view[2],y=(n.y-view[1])*rect.height/view[3];return x>=r.l&&x<=r.r&&y>=r.t&&y<=r.b}).map(n=>n.id);if(!marquee.add)selectedIds.clear();hits.forEach(id=>selectedIds.add(id));sel=selectedIds.size?{kind:'node',id:hits[0]||[...selectedIds][0]}:null;selectionBox?.remove();selectionBox=null;marquee=null;refresh();say(hits.length+' nó(s) selecionado(s).')},true);
  svg.addEventListener('pointercancel',()=>{selectionBox?.remove();selectionBox=null;marquee=null},true);
 
  let lassoPath=null;
