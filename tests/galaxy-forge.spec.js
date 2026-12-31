@@ -585,6 +585,7 @@ test('36 Rendering: major-lane visibility changes the actual route styling', asy
 
   const majorRoute = page.locator('#svg .route-line').first();
   await expect(majorRoute).toHaveAttribute('stroke-width', '3.5');
+  await openOrganizedMenu(page, 'Visualizar');
   const lanes = page.locator('#lanes');
   await expect(lanes).toBeChecked();
   await clickOrganizedControl(page, 'Visualizar', '#lanes');
@@ -1899,6 +1900,7 @@ test('136 Tool state: Path mode becomes active without changing map data', async
 });
 
 test('137 Layer control: planet labels can be hidden and restored', async ({ page }) => {
+  await openOrganizedMenu(page, 'Visualizar');
   const labels = page.locator('#labels');
   await expect(labels).toBeChecked();
   await labels.uncheck();
@@ -1918,6 +1920,7 @@ test('138 Layer control: major-lane visibility can be toggled both ways', async 
 
 test('139 Layer control: sector visibility toggles without changing sector data', async ({ page }) => {
   const before = await readExportedMap(page, 'setores antes da alternancia');
+  await openOrganizedMenu(page, 'Visualizar');
   const toggle = page.locator('#sectorToggle');
   await toggle.click();
   await expect(toggle).not.toHaveClass(/active/);
@@ -1929,6 +1932,7 @@ test('139 Layer control: sector visibility toggles without changing sector data'
 });
 
 test('140 Precision control: measurement mode can be enabled and disabled', async ({ page }) => {
+  await openOrganizedMenu(page, 'Visualizar');
   const measure = page.locator('#measureMode');
   await measure.click();
   await expect(measure).toHaveClass(/active/);
@@ -1940,7 +1944,7 @@ test('141 Group controls: group panel opens and closes without changing map data
   const before = await readExportedMap(page, 'antes do painel de grupo');
   await clickOrganizedControl(page, 'Visualizar', '#groupTools');
   await expect(page.locator('#groupPanel')).toBeVisible();
-  await page.locator('#groupTools').click();
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
   await expect(page.locator('#groupPanel')).toBeHidden();
   const after = await readExportedMap(page, 'depois do painel de grupo');
   expect(after.nodes).toEqual(before.nodes);
@@ -2021,6 +2025,7 @@ test('151 Cleanup: removing isolated points preserves the connected campaign gra
 
 test('152 Wormholes: randomization honors the requested pair count', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
+  await openOrganizedMenu(page, 'Editar');
   await page.locator('#wormholeCount').fill('2');
   await clickOrganizedControl(page, 'Editar', '#randomWormholes');
   await expect.poll(() => metric(page, 4)).toBe(2);
@@ -2031,6 +2036,7 @@ test('152 Wormholes: randomization honors the requested pair count', async ({ pa
 test('153 Wormholes: adding random wormholes preserves all existing planets', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
   const before = await readExportedMap(page, 'antes de adicionar wormholes');
+  await openOrganizedMenu(page, 'Editar');
   await page.locator('#wormholeCount').fill('1');
   await clickOrganizedControl(page, 'Editar', '#addRandomWormholes');
   const after = await readExportedMap(page, 'depois de adicionar wormholes');
@@ -2046,6 +2052,7 @@ test('154 Theme: mercenary theme is applied and retained in the selector', async
 });
 
 test('155 Theme: night theme can be restored from another faction theme', async ({ page }) => {
+  await openOrganizedMenu(page, 'Arquivo');
   await page.locator('#themeSelect').selectOption('imperial');
   await page.locator('#themeSelect').selectOption('night');
   await expect(page.locator('body')).toHaveAttribute('data-theme', 'night');
@@ -2063,6 +2070,7 @@ test('157 Planet finder: selecting a valid option does not alter map topology', 
   const before = await readExportedMap(page, 'antes de localizar planeta');
   const value = await page.locator('#findPlanet option').nth(1).getAttribute('value');
   expect(value).toBeTruthy();
+  await openOrganizedMenu(page, 'Visualizar');
   await page.locator('#findPlanet').selectOption(value);
   const after = await readExportedMap(page, 'depois de localizar planeta');
   expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
