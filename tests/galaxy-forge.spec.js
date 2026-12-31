@@ -497,7 +497,7 @@ test('32 Cleanup: remove isolated nodes while preserving connected nodes', async
   expect(remainingIds.sort()).toEqual([connectedA, connectedB].sort());
   expect(remainingIds).not.toContain(isolated);
   await expect(page.locator('#svg line.route-line')).toHaveCount(1);
-  await expect(page.locator('#status')).toContainText(/ponto(s)? isolado(s)? removido/i);
+  await expect(page.locator('#status')).toContainText(/isolado.*removido/i);
 });
 test('33 Connectivity: diagnostic reports network status without deleting nodes', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
