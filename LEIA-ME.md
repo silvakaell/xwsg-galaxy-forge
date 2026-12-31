@@ -1,4 +1,4 @@
-# XWSG Galaxy Forge 3.5
+# XWSG Galaxy Forge 3.6.11
 
 Editor independente de mapas galácticos para XWSG, feito em HTML e JavaScript. A versão publicada funciona no navegador e não exige servidor, instalação, internet ou API para editar e gerar mapas.
 
@@ -6,11 +6,15 @@ Editor independente de mapas galácticos para XWSG, feito em HTML e JavaScript. 
 
 - Biblioteca de cenários e presets, incluindo mapas originais, mapas randomizados, campanhas Legends e topologias inspiradas em Rebellion, WAR, Empire at War e X-Wing.
 - Mapa vazio como primeira opção para construção manual.
-- Edição de planetas, Homeworlds, nós de trânsito e rotas; ferramentas de grupo, desfazer/refazer, zoom, medição e exportação PNG.
+- Edição de planetas, Homeworlds, nós de trânsito, rotas e setores territoriais; setores podem ser movidos, renomeados e recoloridos, com posição e metadados preservados no JSON. Ferramentas de grupo, desfazer/refazer, zoom, medição e exportação PNG.
 - Gerador procedural com 8–120 planetas, setores, diferentes topologias, sementes reproduzíveis, facções, Homeworlds, custos, rotas e elementos de trânsito.
 - Wormholes ocultáveis visualmente sem remoção do mapa/JSON; randomização substitutiva e adição incremental de novas conexões.
 - Variantes sucessivas tentam evitar repetir os pares de wormholes da geração anterior; histórico local separado por preset e configuração.
 - Importação/exportação JSON no formato `xwsg-map-v1`, salvamento local no navegador e galeria de cenários.
+
+## Setores territoriais
+
+Selecione o rótulo de um setor no mapa para abrir suas propriedades. É possível alterar o nome e a cor, informar coordenadas X/Y ou arrastar o marcador central para reposicionar a área territorial. A divisão é recalculada pela proximidade dos centros dos setores. As alterações podem ser desfeitas/refeitas e são preservadas nos campos `sectors` e `sectorId` do JSON, inclusive após importar e exportar novamente.
 
 ## Wormholes
 
