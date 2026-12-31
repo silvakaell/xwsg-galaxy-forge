@@ -34,7 +34,7 @@ async function openOrganizedMenu(page, name) {
   if (!organized) return;
   const summary = page.locator('.ux-menubar .ux-menu > summary').filter({ hasText: name });
   if (await summary.count()) {
-    const details = summary.locator('..');
+    const details = summary.locator('xpath=..');
     if (!(await details.evaluate(el => el.open))) await summary.click();
   }
 }
