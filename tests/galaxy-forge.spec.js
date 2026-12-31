@@ -750,3 +750,573 @@ test('51 Context menu: menu can always be dismissed', async ({ page }) => {
   await page.locator('#contextMenuClose').click();
   await expect(page.locator('#mapContextMenu')).toBeHidden();
 });
+
+
+// 52–63: adversarial JSON validation and import normalization.
+async function uploadMapFixture(page, map, filename = 'fixture.json') {
+  await page.locator('#file').setInputFiles({
+    name: filename,
+    mimeType: 'application/json',
+    buffer: Buffer.from(typeof map === 'string' ? map : JSON.stringify(map))
+  });
+}
+function smallMap(nodes = [
+  { id: 'a', name: 'Alpha', x: 100, y: 100, type: 'planet', owner: 'neutral', value: 2 },
+  { id: 'b', name: 'Beta', x: 300, y: 100, type: 'planet', owner: 'neutral', value: 2 },
+  { id: 'c', name: 'Gamma', x: 500, y: 100, type: 'planet', owner: 'neutral', value: 2 }
+], routes = [{ a: 'a', b: 'b', cost: 1, type: 'normal' }, { a: 'b', b: 'c', cost: 1, type: 'normal' }]) {
+  return { schema: 'xwsg-map-v1', name: 'Fixture estrutural', description: 'Mapa para testes', nodes, routes };
+}
+async function readExportedMap(page, name = 'fixture exportado') {
+  const download = await exportCurrentMap(page, name);
+  return JSON.parse(await fs.readFile(await download.path(), 'utf8'));
+}
+async function graphComponents(map) {
+  const adjacency = new Map(map.nodes.map(n => [n.id, []]));
+  for (const route of map.routes) {
+    if (adjacency.has(route.a) && adjacency.has(route.b)) {
+      adjacency.get(route.a).push(route.b);
+      adjacency.get(route.b).push(route.a);
+    }
+  }
+  const unseen = new Set(adjacency.keys());
+  let count = 0;
+  while (unseen.size) {
+    count++;
+    const stack = [unseen.values().next().value];
+    while (stack.length) {
+      const id = stack.pop();
+      if (!unseen.delete(id)) continue;
+      for (const next of adjacency.get(id)) if (unseen.has(next)) stack.push(next);
+    }
+  }
+  return count;
+}
+async function selectFirstTwoNodes(page) {
+  const nodes = page.locator('#svg g.node');
+  const first = await nodes.nth(0).boundingBox();
+  const second = await nodes.nth(1).boundingBox();
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
+  await page.keyboard.up('Shift');
+  await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
+}
+
+test('52 JSON validation: malformed JSON is rejected without replacing the current map', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  await uploadMapFixture(page, '{"nodes": [', 'malformado.json');
+  await expect(page.locator('#status')).toContainText(/Erro ao carregar JSON/i);
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  expect(after).toEqual(before);
+});
+
+test('53 JSON validation: missing node or route arrays are rejected', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  const before = await metric(page, 0);
+  await uploadMapFixture(page, { name: 'Sem nós', routes: [] }, 'sem-nos.json');
+  await expect(page.locator('#status')).toContainText(/Estrutura inválida/i);
+  await expect(page.locator('#metrics .metric').nth(0).locator('b')).toHaveText(String(before));
+  await uploadMapFixture(page, { name: 'Sem rotas', nodes: [] }, 'sem-rotas.json');
+  await expect(page.locator('#status')).toContainText(/Estrutura inválida/i);
+  await expect(page.locator('#metrics .metric').nth(0).locator('b')).toHaveText(String(before));
+});
+
+test('54 JSON validation: duplicate node IDs are rejected', async ({ page }) => {
+  const map = smallMap();
+  map.nodes[1].id = map.nodes[0].id;
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#status')).toContainText(/Nó inválido/i);
+  await expect(page.locator('#svg g.node')).not.toHaveCount(3);
+});
+
+test('55 JSON validation: unknown node types are rejected', async ({ page }) => {
+  const map = smallMap();
+  map.nodes[1].type = 'black-hole';
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#status')).toContainText(/Nó inválido/i);
+  await expect(page.locator('#svg g.node')).not.toHaveCount(3);
+});
+
+test('56 JSON validation: null coordinates are rejected as non-finite positions', async ({ page }) => {
+  const map = smallMap();
+  map.nodes[1].x = null;
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#status')).toContainText(/Nó inválido/i);
+  await expect(page.locator('#svg g.node')).not.toHaveCount(3);
+});
+
+test('57 JSON validation: routes referencing missing nodes are rejected', async ({ page }) => {
+  const map = smallMap();
+  map.routes[1].b = 'missing-node';
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#status')).toContainText(/Rota inválida/i);
+  await expect(page.locator('#svg g.node')).not.toHaveCount(3);
+});
+
+test('58 JSON validation: self-referencing routes are rejected', async ({ page }) => {
+  const map = smallMap();
+  map.routes = [{ a: 'a', b: 'a', cost: 1, type: 'normal' }];
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#status')).toContainText(/Rota inválida/i);
+  await expect(page.locator('#svg g.node')).not.toHaveCount(3);
+});
+
+test('59 JSON validation: reversed duplicate routes are rejected', async ({ page }) => {
+  const map = smallMap();
+  map.routes.push({ a: 'b', b: 'a', cost: 2, type: 'normal' });
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#status')).toContainText(/Rota inválida/i);
+  await expect(page.locator('#svg g.node')).not.toHaveCount(3);
+});
+
+test('60 JSON validation: route costs below and above the allowed range are rejected', async ({ page }) => {
+  const low = smallMap();
+  low.routes[0].cost = 0;
+  await uploadMapFixture(page, low, 'custo-zero.json');
+  await expect(page.locator('#status')).toContainText(/Rota inválida/i);
+  const high = smallMap();
+  high.routes[0].cost = 100;
+  await uploadMapFixture(page, high, 'custo-alto.json');
+  await expect(page.locator('#status')).toContainText(/Rota inválida/i);
+});
+
+test('61 JSON validation: fractional route costs are rejected', async ({ page }) => {
+  const map = smallMap();
+  map.routes[0].cost = 1.5;
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#status')).toContainText(/Rota inválida/i);
+});
+
+test('62 JSON validation: unsupported route types are rejected', async ({ page }) => {
+  const map = smallMap();
+  map.routes[0].type = 'hyperspace-tunnel';
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#status')).toContainText(/Rota inválida/i);
+});
+
+test('63 JSON normalization: lane names are safely truncated on import', async ({ page }) => {
+  const map = smallMap();
+  map.routes[0].lane = 'H'.repeat(120);
+  await uploadMapFixture(page, map);
+  await expect(page.locator('#svg g.node')).toHaveCount(3);
+  const exported = await readExportedMap(page, 'lane sanitizada');
+  expect(exported.routes[0].lane).toHaveLength(80);
+});
+
+// 64–69: deletion, graph repair and persistence invariants.
+test('64 Cleanup: deleting a transit node reconnects its former neighbors', async ({ page }) => {
+  const map = smallMap([
+    { id: 'a', name: 'Alpha', x: 100, y: 100, type: 'planet', value: 1 },
+    { id: 't', name: 'Trânsito', x: 300, y: 100, type: 'deep', value: 0 },
+    { id: 'b', name: 'Beta', x: 500, y: 100, type: 'planet', value: 1 }
+  ], [{ a: 'a', b: 't', cost: 2, type: 'normal' }, { a: 't', b: 'b', cost: 3, type: 'normal' }]);
+  await uploadMapFixture(page, map);
+  await clickOrganizedControl(page, 'Editar', '#deleteEmpty');
+  await expect(page.locator('#svg g.node')).toHaveCount(2);
+  const exported = await readExportedMap(page, 'transito removido');
+  expect(exported.nodes.map(n => n.id).sort()).toEqual(['a', 'b']);
+  expect(exported.routes).toHaveLength(1);
+  expect([exported.routes[0].a, exported.routes[0].b].sort()).toEqual(['a', 'b']);
+});
+
+test('65 Cleanup: deleting empty nodes with no empty nodes leaves the map unchanged', async ({ page }) => {
+  await loadPreset(page, 'blank');
+  await addPlanet(page, 120, 120);
+  await addPlanet(page, 420, 120);
+  const before = await readExportedMap(page, 'antes sem vazios');
+  await clickOrganizedControl(page, 'Editar', '#deleteEmpty');
+  await expect(page.locator('#status')).toContainText(/Nenhum nó vazio/i);
+  const after = await readExportedMap(page, 'depois sem vazios');
+  expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('66 Cleanup: deleting isolated nodes removes only the isolated component', async ({ page }) => {
+  const map = smallMap([
+    { id: 'a', name: 'Alpha', x: 100, y: 100, type: 'planet', value: 1 },
+    { id: 'b', name: 'Beta', x: 300, y: 100, type: 'planet', value: 1 },
+    { id: 'c', name: 'Isolado', x: 500, y: 100, type: 'planet', value: 1 }
+  ], [{ a: 'a', b: 'b', cost: 1, type: 'normal' }]);
+  await uploadMapFixture(page, map);
+  await clickOrganizedControl(page, 'Editar', '#deleteIsolated');
+  await expect(page.locator('#svg g.node')).toHaveCount(2);
+  const exported = await readExportedMap(page, 'isolado removido');
+  expect(exported.nodes.map(n => n.id).sort()).toEqual(['a', 'b']);
+  expect(exported.routes).toHaveLength(1);
+});
+
+test('67 Connectivity repair: disconnected components are joined without losing planets', async ({ page }) => {
+  const map = smallMap([
+    { id: 'a', name: 'Alpha', x: 100, y: 100, type: 'planet', value: 1 },
+    { id: 'b', name: 'Beta', x: 500, y: 100, type: 'planet', value: 1 },
+    { id: 'c', name: 'Gamma', x: 900, y: 100, type: 'planet', value: 1 }
+  ], [{ a: 'a', b: 'b', cost: 1, type: 'normal' }]);
+  await uploadMapFixture(page, map);
+  await clickOrganizedControl(page, 'Analisar', '#connectivityBtn');
+  await expect(page.locator('#analysis')).toContainText(/FALHA: a rede possui 2 componentes/i);
+  const repair = page.getByRole('button', { name: /Corrigir conectividade automaticamente/i });
+  await expect(repair).toBeVisible();
+  await repair.click();
+  await expect(page.locator('#status')).toContainText(/Conectividade corrigida/i);
+  const exported = await readExportedMap(page, 'rede reparada');
+  expect(exported.nodes.filter(n => n.type === 'planet')).toHaveLength(3);
+  expect(await graphComponents(exported)).toBe(1);
+  expect(exported.nodes.filter(n => n.type === 'deep')).toHaveLength(1);
+});
+
+test('68 Connectivity repair: an already connected map is not modified', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  const before = await readExportedMap(page, 'rede antes');
+  await clickOrganizedControl(page, 'Analisar', '#connectivityBtn');
+  await expect(page.locator('#analysis')).toContainText(/APROVADO: todos/i);
+  await expect(page.getByRole('button', { name: /Corrigir conectividade automaticamente/i })).toHaveCount(0);
+  const after = await readExportedMap(page, 'rede depois');
+  expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('69 Connectivity diagnostic: a disconnected map is reported without mutation', async ({ page }) => {
+  const map = smallMap([
+    { id: 'a', name: 'Alpha', x: 100, y: 100, type: 'planet', value: 1 },
+    { id: 'b', name: 'Beta', x: 300, y: 100, type: 'planet', value: 1 },
+    { id: 'c', name: 'Gamma', x: 500, y: 100, type: 'planet', value: 1 }
+  ], []);
+  await uploadMapFixture(page, map);
+  const before = await readExportedMap(page, 'rede desconectada antes');
+  await clickOrganizedControl(page, 'Analisar', '#connectivityBtn');
+  await expect(page.locator('#analysis')).toContainText(/FALHA: a rede possui 3 componentes/i);
+  const after = await readExportedMap(page, 'rede desconectada depois');
+  expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
+  expect(after.routes).toEqual(before.routes);
+});
+
+// 70–77: sector model integrity, editing and redistribution.
+function sixPlanetSectorMap() {
+  const nodes = [];
+  for (let i = 0; i < 6; i++) {
+    nodes.push({ id: 'p' + i, name: 'Planeta ' + i, x: 120 + (i % 3) * 180, y: 140 + Math.floor(i / 3) * 220, type: 'planet', owner: 'neutral', value: 1, sectorId: i < 3 ? 'nucleus' : 'east' });
+  }
+  return {
+    schema: 'xwsg-map-v1', name: 'Setores de teste', description: 'Fixture de setores',
+    sectors: [
+      { id: 'nucleus', name: 'Núcleo', color: '#d6b45c', x: 120, y: 140 },
+      { id: 'east', name: 'Leste', color: '#5c9bd6', x: 480, y: 360 }
+    ],
+    nodes,
+    routes: nodes.slice(1).map((n, i) => ({ a: nodes[i].id, b: n.id, cost: 1, type: 'normal' }))
+  };
+}
+
+test('70 Sectors: every planet has a valid sector assignment after loading', async ({ page }) => {
+  await uploadMapFixture(page, sixPlanetSectorMap());
+  const exported = await readExportedMap(page, 'setores validados');
+  const sectorIds = new Set(exported.sectors.map(s => s.id));
+  expect(exported.sectors).toHaveLength(2);
+  for (const planet of exported.nodes.filter(n => n.type === 'planet')) {
+    expect(planet.sectorId).toBeTruthy();
+    expect(sectorIds.has(planet.sectorId)).toBeTruthy();
+  }
+});
+
+test('71 Sectors: adding a sector assigns planets and preserves node coordinates', async ({ page }) => {
+  const map = sixPlanetSectorMap();
+  map.sectors = [map.sectors[0]];
+  for (const node of map.nodes) node.sectorId = 'nucleus';
+  await uploadMapFixture(page, map);
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
+  await page.locator('#svg').click({ button: 'right', position: { x: 850, y: 600 } });
+  await expect(page.locator('#contextAddSector')).toBeVisible();
+  await page.locator('#contextAddSector').click();
+  await expect(page.locator('#status')).toContainText(/Setor .* adicionado/i);
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
+  expect(after).toEqual(before);
+  const exported = await readExportedMap(page, 'setor adicionado');
+  expect(exported.sectors).toHaveLength(2);
+  expect(exported.nodes.filter(n => n.type === 'planet').every(n => exported.sectors.some(s => s.id === n.sectorId))).toBeTruthy();
+});
+
+test('72 Sectors: deleting one sector redistributes the remaining sectors and keeps planets', async ({ page }) => {
+  await uploadMapFixture(page, sixPlanetSectorMap());
+  await clickOrganizedControl(page, 'Visualizar', '#editSectors');
+  const beforeNodes = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
+  const label = page.locator('#svg .sectorLabel').first();
+  await expect(label).toBeVisible();
+  const box = await label.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  await expect(page.locator('#contextDeleteSector')).toBeVisible();
+  await page.locator('#contextDeleteSector').click();
+  await expect(page.locator('#status')).toContainText(/Setor .* excluído/i);
+  const afterNodes = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
+  expect(afterNodes).toEqual(beforeNodes);
+  const exported = await readExportedMap(page, 'setor excluido');
+  expect(exported.sectors).toHaveLength(1);
+  expect(exported.nodes.filter(n => n.type === 'planet')).toHaveLength(6);
+  const remainingSector = exported.sectors[0].id;
+  expect(exported.nodes.filter(n => n.type === 'planet').every(n => n.sectorId === remainingSector)).toBeTruthy();
+});
+
+test('73 Sectors: the final remaining sector cannot be deleted', async ({ page }) => {
+  const map = sixPlanetSectorMap();
+  map.sectors = [map.sectors[0]];
+  for (const node of map.nodes) node.sectorId = 'nucleus';
+  await uploadMapFixture(page, map);
+  await clickOrganizedControl(page, 'Visualizar', '#editSectors');
+  const label = page.locator('#svg .sectorLabel').first();
+  const box = await label.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  await expect(page.locator('#contextDeleteSector')).toBeVisible();
+  await page.locator('#contextDeleteSector').click();
+  await expect(page.locator('#status')).toContainText(/Não é possível excluir o último setor/i);
+  const exported = await readExportedMap(page, 'ultimo setor preservado');
+  expect(exported.sectors).toHaveLength(1);
+  expect(exported.nodes.filter(n => n.type === 'planet').every(n => n.sectorId === 'nucleus')).toBeTruthy();
+});
+
+test('74 Sectors: toggling sector visibility changes rendered polygons, not assignments', async ({ page }) => {
+  await uploadMapFixture(page, sixPlanetSectorMap());
+  await clickOrganizedControl(page, 'Visualizar', '#editSectors');
+  const polygons = page.locator('#svg polygon.sector-shape');
+  await expect(polygons).not.toHaveCount(0);
+  const before = await readExportedMap(page, 'setores antes');
+  await clickOrganizedControl(page, 'Visualizar', '#sectorToggle');
+  await expect(polygons).toHaveCount(0);
+  const hidden = await readExportedMap(page, 'setores ocultos');
+  expect(hidden.sectors).toEqual(before.sectors);
+  expect(hidden.nodes.map(n => [n.id, n.sectorId]).sort()).toEqual(before.nodes.map(n => [n.id, n.sectorId]).sort());
+});
+
+test('75 Sectors: non-planet nodes never retain sector assignments', async ({ page }) => {
+  const map = sixPlanetSectorMap();
+  map.nodes.push({ id: 'station-1', name: 'Estação', x: 600, y: 500, type: 'station', value: 0, sectorId: 'east' });
+  await uploadMapFixture(page, map);
+  const exported = await readExportedMap(page, 'setor sem atribuicao de estacao');
+  const station = exported.nodes.find(n => n.id === 'station-1');
+  expect(station).toBeTruthy();
+  expect(station.sectorId).toBeUndefined();
+});
+
+test('76 Sectors: importing unknown sector IDs filters invalid sector definitions', async ({ page }) => {
+  const map = sixPlanetSectorMap();
+  map.sectors.push({ id: 'outer-rim', name: 'Inválido', x: 900, y: 900, color: '#ffffff' });
+  await uploadMapFixture(page, map);
+  const exported = await readExportedMap(page, 'setor desconhecido');
+  expect(exported.sectors.map(s => s.id)).toEqual(['nucleus', 'east']);
+  expect(exported.sectors.some(s => s.id === 'outer-rim')).toBeFalsy();
+});
+
+test('77 Sectors: moving a sector label does not move planets', async ({ page }) => {
+  await uploadMapFixture(page, sixPlanetSectorMap());
+  await clickOrganizedControl(page, 'Visualizar', '#editSectors');
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
+  const label = page.locator('#svg .sectorLabel').first();
+  const box = await label.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 50, { steps: 5 });
+  await page.mouse.up();
+  const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
+  expect(after).toEqual(before);
+});
+
+// 78–84: homeworld and wormhole constraints.
+function wormholeFixture(players = 1) {
+  const nodes = Array.from({ length: 6 }, (_, i) => ({
+    id: 'w' + i, name: 'Mundo ' + i, x: 100 + (i % 3) * 220, y: 100 + Math.floor(i / 3) * 240,
+    type: 'planet', owner: 'neutral', value: 1
+  }));
+  return {
+    schema: 'xwsg-map-v1', name: 'Wormholes de teste', description: 'Fixture de wormholes',
+    generation: { players },
+    nodes,
+    routes: [{ a: 'w0', b: 'w1', cost: 1, type: 'normal' }, { a: 'w1', b: 'w2', cost: 1, type: 'normal' }]
+  };
+}
+
+test('78 Wormholes: random additions never use a homeworld endpoint', async ({ page }) => {
+  await uploadMapFixture(page, wormholeFixture(1));
+  await openOrganizedMenu(page, 'Editar');
+  await page.locator('#wormholeCount').fill('2');
+  await page.locator('#addRandomWormholes').click();
+  const exported = await readExportedMap(page, 'wormholes sem capitais');
+  const homeworlds = new Set(exported.nodes.filter(n => n.homeworld).map(n => n.id));
+  const worms = exported.routes.filter(r => r.type === 'wormhole');
+  expect(worms).toHaveLength(2);
+  for (const route of worms) {
+    expect(homeworlds.has(route.a)).toBeFalsy();
+    expect(homeworlds.has(route.b)).toBeFalsy();
+  }
+});
+
+test('79 Wormholes: random additions do not reuse planet endpoints', async ({ page }) => {
+  await uploadMapFixture(page, wormholeFixture(1));
+  await openOrganizedMenu(page, 'Editar');
+  await page.locator('#wormholeCount').fill('2');
+  await page.locator('#addRandomWormholes').click();
+  const exported = await readExportedMap(page, 'pares wormhole exclusivos');
+  const endpoints = exported.routes.filter(r => r.type === 'wormhole').flatMap(r => [r.a, r.b]);
+  expect(new Set(endpoints).size).toBe(endpoints.length);
+});
+
+test('80 Wormholes: an impossible count is rejected when all planets are homeworlds', async ({ page }) => {
+  const map = wormholeFixture(6);
+  await uploadMapFixture(page, map);
+  const before = await readExportedMap(page, 'todas capitais antes');
+  expect(before.nodes.filter(n => n.homeworld)).toHaveLength(6);
+  await openOrganizedMenu(page, 'Editar');
+  await page.locator('#wormholeCount').fill('1');
+  await page.locator('#addRandomWormholes').click();
+  await expect(page.locator('#status')).toContainText(/par\(es\) disponível\(is\)|sem duplicar rotas/i);
+  const after = await readExportedMap(page, 'todas capitais depois');
+  expect(after.routes.filter(r => r.type === 'wormhole')).toHaveLength(0);
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('81 Wormholes: importing a wormhole connected to a homeworld removes that invalid link', async ({ page }) => {
+  const map = wormholeFixture(1);
+  map.nodes[0].homeworld = true;
+  map.routes.push({ a: 'w0', b: 'w4', cost: 2, type: 'wormhole' });
+  await uploadMapFixture(page, map);
+  const exported = await readExportedMap(page, 'wormhole ligado a capital');
+  expect(exported.nodes.find(n => n.id === 'w0').homeworld).toBeTruthy();
+  expect(exported.routes.some(r => r.type === 'wormhole' && (r.a === 'w0' || r.b === 'w0'))).toBeFalsy();
+});
+
+test('82 Homeworlds: loading a map with a player count selects the requested number of capitals', async ({ page }) => {
+  await uploadMapFixture(page, wormholeFixture(3));
+  const exported = await readExportedMap(page, 'tres capitais');
+  expect(exported.nodes.filter(n => n.type === 'planet' && n.homeworld)).toHaveLength(3);
+});
+
+test('83 Homeworlds: all capitals are distinct planets', async ({ page }) => {
+  await uploadMapFixture(page, wormholeFixture(4));
+  const exported = await readExportedMap(page, 'capitais distintas');
+  const capitals = exported.nodes.filter(n => n.homeworld);
+  expect(capitals).toHaveLength(4);
+  expect(new Set(capitals.map(n => n.id)).size).toBe(4);
+  expect(capitals.every(n => n.type === 'planet')).toBeTruthy();
+});
+
+test('84 Wormholes: normal routes survive adding wormholes', async ({ page }) => {
+  await uploadMapFixture(page, wormholeFixture(1));
+  const before = await readExportedMap(page, 'rotas normais antes');
+  const normal = before.routes.filter(r => r.type !== 'wormhole').map(r => [r.a, r.b, r.cost, r.type]).sort();
+  await openOrganizedMenu(page, 'Editar');
+  await page.locator('#wormholeCount').fill('1');
+  await page.locator('#addRandomWormholes').click();
+  const after = await readExportedMap(page, 'rotas normais depois');
+  expect(after.routes.filter(r => r.type !== 'wormhole').map(r => [r.a, r.b, r.cost, r.type]).sort()).toEqual(normal);
+});
+
+// 85–91: geometric transformations and group clipboard invariants.
+test('85 Group transform: horizontal mirror preserves centroid and route topology', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await readExportedMap(page, 'antes espelho horizontal');
+  await page.locator('#mirrorH').click();
+  const after = await readExportedMap(page, 'depois espelho horizontal');
+  const beforeById = new Map(before.nodes.map(n => [n.id, n]));
+  const afterById = new Map(after.nodes.map(n => [n.id, n]));
+  const selectedIds = new Set(['a', 'b']);
+  const centerX = (beforeById.get('a').x + beforeById.get('b').x) / 2;
+  for (const id of selectedIds) expect(afterById.get(id).x).toBeCloseTo(2 * centerX - beforeById.get(id).x, 0);
+  expect(after.routes).toEqual(before.routes);
+  expect(after.nodes.find(n => n.id === 'c').x).toBe(beforeById.get('c').x);
+});
+
+test('86 Group transform: vertical mirror preserves pairwise distance and route topology', async ({ page }) => {
+  const map = smallMap([
+    { id: 'a', name: 'Alpha', x: 100, y: 100, type: 'planet', value: 1 },
+    { id: 'b', name: 'Beta', x: 300, y: 250, type: 'planet', value: 1 },
+    { id: 'c', name: 'Gamma', x: 600, y: 400, type: 'planet', value: 1 }
+  ], [{ a: 'a', b: 'b', cost: 2, type: 'normal' }]);
+  await uploadMapFixture(page, map);
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await readExportedMap(page, 'antes espelho vertical');
+  await page.locator('#mirrorV').click();
+  const after = await readExportedMap(page, 'depois espelho vertical');
+  const beforeById = new Map(before.nodes.map(n => [n.id, n]));
+  const afterById = new Map(after.nodes.map(n => [n.id, n]));
+  const centerY = (beforeById.get('a').y + beforeById.get('b').y) / 2;
+  for (const id of ['a', 'b']) expect(afterById.get(id).y).toBeCloseTo(2 * centerY - beforeById.get(id).y, 0);
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('87 Group transform: quarter-turn rotation preserves pairwise distances', async ({ page }) => {
+  await uploadMapFixture(page, smallMap([
+    { id: 'a', name: 'Alpha', x: 100, y: 100, type: 'planet', value: 1 },
+    { id: 'b', name: 'Beta', x: 300, y: 250, type: 'planet', value: 1 },
+    { id: 'c', name: 'Gamma', x: 600, y: 400, type: 'planet', value: 1 }
+  ], [{ a: 'a', b: 'b', cost: 2, type: 'normal' }]));
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await readExportedMap(page, 'antes rotacao');
+  await page.locator('#rotateGroup').click();
+  const after = await readExportedMap(page, 'depois rotacao');
+  const getDistance = data => {
+    const a = data.nodes.find(n => n.id === 'a'), b = data.nodes.find(n => n.id === 'b');
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  expect(getDistance(after)).toBeCloseTo(getDistance(before), 0);
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('88 Group transform: undo restores the exact pre-transform coordinates', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await readExportedMap(page, 'antes rotacao para undo');
+  await page.locator('#rotateGroup').click();
+  await page.locator('#undo').click();
+  const after = await readExportedMap(page, 'depois undo rotacao');
+  expect(after.nodes.map(n => [n.id, n.x, n.y]).sort()).toEqual(before.nodes.map(n => [n.id, n.x, n.y]).sort());
+});
+
+test('89 Group transform: tools with no selection do not mutate the map', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  const before = await readExportedMap(page, 'sem selecao antes');
+  await page.locator('#mirrorH').click();
+  await expect(page.locator('#status')).toContainText(/Selecione um grupo primeiro/i);
+  const after = await readExportedMap(page, 'sem selecao depois');
+  expect(after.nodes.map(n => [n.id, n.x, n.y]).sort()).toEqual(before.nodes.map(n => [n.id, n.x, n.y]).sort());
+  expect(after.routes).toEqual(before.routes);
+});
+
+test('90 Group clipboard: pasted copies preserve internal route metadata with fresh endpoints', async ({ page }) => {
+  const map = smallMap();
+  map.routes[0].cost = 4;
+  map.routes[0].lane = 'Rota Interna';
+  await uploadMapFixture(page, map);
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  await page.locator('#copyGroup').click();
+  await page.locator('#pasteGroup').click();
+  await expect(page.locator('#svg g.node')).toHaveCount(5);
+  const exported = await readExportedMap(page, 'grupo colado');
+  const copiedIds = exported.nodes.filter(n => n.id.startsWith('copy-')).map(n => n.id);
+  expect(copiedIds).toHaveLength(2);
+  const copiedRoute = exported.routes.find(r => copiedIds.includes(r.a) && copiedIds.includes(r.b));
+  expect(copiedRoute).toBeTruthy();
+  expect(copiedRoute.cost).toBe(4);
+  expect(copiedRoute.lane).toBe('Rota Interna');
+  expect(exported.routes.every(r => exported.nodes.some(n => n.id === r.a) && exported.nodes.some(n => n.id === r.b))).toBeTruthy();
+});
+
+test('91 Group clipboard: clearing selection does not delete copied map data', async ({ page }) => {
+  await uploadMapFixture(page, smallMap());
+  await selectFirstTwoNodes(page);
+  await clickOrganizedControl(page, 'Visualizar', '#groupTools');
+  await page.locator('#copyGroup').click();
+  await page.locator('#clearSelection').click();
+  await expect(page.locator('#groupStatus')).toContainText(/Seleção limpa/i);
+  await expect(page.locator('#svg g.node')).toHaveCount(3);
+  const exported = await readExportedMap(page, 'apos limpar selecao');
+  expect(exported.nodes).toHaveLength(3);
+  expect(exported.routes).toHaveLength(2);
+});
