@@ -261,31 +261,43 @@ body[data-theme="mercenary"] #manual h3{color:#b7d68b}
  <h3>15. Organized e Legacy editam mapas diferentes?</h3><p>Não. São duas apresentações do mesmo editor e compartilham mapa, ferramentas, propriedades e histórico. A preferência de interface é salva no navegador.</p>
  </div></div>
  <div class="manual-section" id="manual-tutorial-28"><h2>12. Tutorial básico — montar um mapa com 28 planetas e 3 wormholes</h2><div class="manual-content">
- <p>O objetivo é terminar com <strong>28 planetas e exatamente 3 wormholes</strong>. Você pode chegar ao mesmo resultado por diferentes caminhos. Antes de começar, salve ou exporte o mapa atual: carregar ou gerar outro mapa substitui o que está aberto.</p>
- <h3>Método 1 — Gerador procedural detalhado (do zero)</h3><ol>
- <li>Abra <strong>Gerar → Configurar geração</strong>.</li><li>Em <strong>Planetas</strong>, informe <strong>28</strong>. Escolha a quantidade de setores/grupos compatível com esse total e ajuste topologia e densidade de rotas como preferir.</li>
- <li>Na seção de <strong>Wormholes</strong>, informe <strong>3</strong>, se o controle estiver disponível na configuração apresentada. Confira também a quantidade de jogadores/Homeworlds.</li>
- <li>Clique em <strong>Gerar e abrir no editor</strong>. O novo mapa substitui o anterior.</li>
- <li>Use <strong>Analisar → Testar conectividade</strong>. Como os wormholes começam ocultos, revele-os se quiser conferir visualmente os três pares.</li></ol>
- <p class="manual-note">Se a configuração procedural não oferecer um campo de wormholes nessa combinação de parâmetros, gere primeiro os 28 planetas e use o método de adição aleatória descrito abaixo para completar os três.</p>
+ <p>O objetivo é terminar com <strong>28 planetas e exatamente 3 wormholes</strong>, com uma rede convencional funcional e uma disposição fácil de editar. Você pode gerar uma base ou construir tudo manualmente. As ferramentas de mouse e precisão descritas neste tutorial estão disponíveis nas interfaces <strong>Organized</strong> e <strong>Legacy</strong>; a posição dos comandos nos menus pode variar.</p>
+ <p class="manual-note"><strong>Antes de começar:</strong> salve ou exporte o mapa atual. Carregar um cenário, abrir um mapa vazio ou gerar uma variante substitui o mapa que está aberto.</p>
+ <h3>Método 1 — Gerador procedural detalhado</h3><ol>
+ <li>Abra <strong>Gerar → Configurar geração</strong>.</li>
+ <li>Em <strong>Planetas</strong>, informe <strong>28</strong>. Escolha a quantidade de setores/grupos compatível com esse total e ajuste topologia e densidade de rotas conforme o desenho desejado.</li>
+ <li>Na seção de <strong>Wormholes</strong>, informe <strong>3</strong>, caso o controle esteja disponível nessa configuração. Confira também a quantidade de jogadores e Homeworlds.</li>
+ <li>Clique em <strong>Gerar e abrir no editor</strong>. O mapa gerado substitui o anterior.</li>
+ <li>Use <strong>Testar conectividade</strong> para verificar a rede. Os wormholes começam ocultos; use <strong>◎ Revelar wormholes</strong> para conferir os três pares no desenho.</li></ol>
+ <p class="manual-note">Se a configuração procedural não oferecer o campo de wormholes, gere os 28 planetas e use o Método 4 para sortear as três conexões especiais.</p>
  <h3>Método 2 — Variante de um mapa pronto ou do mapa atual</h3><ol>
- <li>Em <strong>Mapa → Cenário</strong> ou na <strong>Galeria</strong>, escolha um mapa de base e carregue-o. Alternativamente, use o mapa que já está aberto.</li>
- <li>Abra a opção de variante. Na janela, defina <strong>Quantidade de planetas: 28</strong> e <strong>Quantidade de wormholes: 3</strong>.</li>
- <li>Se desejar preservar a topologia, deixe <strong>Rotas a substituir</strong> e <strong>Planetas a reposicionar</strong> em zero. Esses controles tratam de alterações adicionais, não da quantidade final de planetas.</li>
- <li>Clique em <strong>Gerar variante</strong>. Confira o total no painel de indicadores e teste a conectividade.</li></ol>
+ <li>Escolha um cenário no seletor ou na <strong>Galeria</strong> e carregue-o. Você também pode usar o mapa que já está aberto.</li>
+ <li>Abra <strong>＋ Criar variante</strong>. Na janela, defina <strong>Quantidade de planetas: 28</strong> e <strong>Quantidade de wormholes: 3</strong>.</li>
+ <li>Se quiser preservar a maior parte da estrutura original, deixe <strong>Rotas a substituir</strong> e <strong>Planetas a reposicionar</strong> em zero. Esses controles definem alterações adicionais na variante; não substituem a quantidade final de planetas e wormholes.</li>
+ <li>Clique em <strong>Gerar variante</strong>. Confira os indicadores de quantidade e execute o teste de conectividade.</li></ol>
  <h3>Método 3 — Mapa vazio e construção manual</h3><ol>
- <li>Em <strong>Mapa → Cenário</strong>, selecione <strong>Mapa vazio</strong> e clique em <strong>Carregar</strong>.</li>
- <li>Ative <strong>＋ Planeta</strong> na barra de ferramentas e clique no mapa 28 vezes. Cada clique cria um planeta. Use <strong>Selecionar / mover</strong> para organizar a distribuição e selecione cada planeta para ajustar nome, setor, proprietário ou valor.</li>
- <li>Ative <strong>Conectar nós</strong> e clique nos pares de planetas para desenhar a rede convencional. Procure manter todos os planetas ligados; uma estrutura em árvore já conecta os 28 sem precisar ligar cada planeta a todos os outros.</li>
- <li>Para criar os wormholes manualmente, ative <strong>＋ Wormhole</strong> e clique em dois planetas para cada conexão. Repita em três pares distintos. Não reutilize um par já ligado por outra rota.</li>
- <li>Use <strong>Testar conectividade</strong>, revele os wormholes para conferi-los e salve/exporte o resultado.</li></ol>
- <h3>Método 4 — Construir os planetas e sortear os wormholes</h3><ol>
- <li>Crie ou gere um mapa com 28 planetas, usando o Método 1, 2 ou 3.</li>
- <li>Se o mapa já tiver wormholes, escolha <strong>Editar → Randomizar wormholes</strong>, informe <strong>3</strong> e confirme. Isso substitui os wormholes existentes e deixa três no total, se houver pares elegíveis suficientes.</li>
- <li>Se quiser preservar wormholes que já existem, informe apenas a quantidade que falta e use <strong>Adicionar wormholes aleatórios</strong>. Exemplo: se já houver um, adicione dois.</li>
- <li>Revele os wormholes e confira o indicador de quantidade. Se o resultado for inferior a três, pode não haver pares elegíveis suficientes; remova conexões conflitantes ou escolha outros pares manualmente.</li></ol>
- <h3>Conferência final</h3><ul><li><strong>Planetas:</strong> o indicador deve mostrar 28.</li><li><strong>Wormholes:</strong> o indicador deve mostrar 3. Lembre-se de que ocultá-los não altera essa contagem.</li><li><strong>Conectividade:</strong> execute o teste e verifique se não há componentes desconectados.</li><li><strong>Arquivo:</strong> use Exportar JSON para guardar uma cópia independente do mapa.</li></ul>
- <p class="manual-note"><strong>Recomendação:</strong> para obter o resultado com menos trabalho, use a variante (Método 2). Para controlar cada posição e cada ligação, use o mapa vazio (Método 3). Para variar os atalhos sem redesenhar a galáxia, combine a geração de 28 planetas com a randomização de wormholes (Método 4).</p>
+ <li>No seletor <strong>Cenário</strong>, escolha <strong>Mapa vazio</strong> e clique em <strong>Carregar</strong>.</li>
+ <li>Ative <strong>＋ Planeta</strong> e clique no mapa 28 vezes. Cada clique cria um planeta. Volte a <strong>Selecionar / mover</strong> para reposicionar os mundos.</li>
+ <li>Para distribuir os planetas com mais precisão, use a roda do mouse para aproximar a área e o botão do meio + arraste para mover a câmera. Arraste em uma área vazia para fazer uma seleção retangular; segure <strong>Ctrl/Cmd</strong> para acrescentar nós à seleção. Para contornos livres, use <strong>Seleção por laço: ligar/desligar</strong> no painel de precisão.</li>
+ <li>Selecione os planetas individualmente para editar nome, setor, proprietário/facção, valor econômico e observação. Defina também os Homeworlds conforme o número de jogadores da partida.</li>
+ <li>Para organizar vários planetas juntos, use <strong>Selecionar setor</strong>, <strong>Selecionar vizinhos</strong> ou <strong>Inverter seleção</strong>. Depois, aplique <strong>Alinhar horizontal/vertical</strong>, <strong>Distribuir X/Y</strong>, <strong>Girar 90°</strong>, <strong>Espelhar H/V</strong> ou <strong>Redimensionar grupo</strong>. Essas operações ajustam as posições do grupo sem redesenhar as conexões.</li>
+ <li>Se precisar repetir um planeta com suas ligações, use <strong>Alt + arrastar</strong> sobre o nó: uma cópia é criada com suas conexões incidentes. A duplicação é de um nó por vez; confira o indicador de planetas e mantenha o total em 28.</li>
+ <li>Ative <strong>Conectar nós</strong> e clique nos pares de planetas para desenhar as rotas convencionais. Uma rede em árvore já conecta os 28 planetas; acrescente circuitos e rotas alternativas onde desejar. Também é possível criar uma rota com <strong>Shift + arrastar</strong> de um nó para outro.</li>
+ <li>Ative <strong>＋ Wormhole</strong> e clique nas duas extremidades para criar uma conexão especial. Repita em <strong>três pares distintos</strong>. Não reutilize um par que já tenha uma rota entre os mesmos nós.</li>
+ <li>Selecione os nós e use <strong>Guias inteligentes</strong> para alinhar posições durante o arraste. O comando <strong>Zoom para seleção</strong> enquadra o grupo. As coordenadas X/Y aparecem no painel de propriedades.</li></ol>
+ <h3>Método 4 — Gerar ou construir os planetas e sortear os wormholes</h3><ol>
+ <li>Crie ou gere um mapa com 28 planetas usando um dos métodos anteriores.</li>
+ <li>No campo <strong>Wormholes</strong> da barra superior, informe <strong>3</strong> e clique em <strong>↝ Randomizar wormholes</strong>. A ferramenta substitui os wormholes existentes pelos pares sorteados, buscando deixar exatamente três quando há pares elegíveis suficientes.</li>
+ <li>Se quiser preservar os wormholes já existentes, use <strong>＋ Adicionar wormholes aleatórios</strong> e informe somente a quantidade que falta. Exemplo: se o mapa já tiver um wormhole, adicione dois; se tiver dois, adicione um.</li>
+ <li>Revele os wormholes para inspecionar as conexões. Se a ferramenta não conseguir criar os três, pode não haver pares elegíveis suficientes; remova conexões conflitantes ou escolha manualmente outros pares.</li></ol>
+ <h3>Organizar e revisar o mapa</h3><ul>
+ <li><strong>Camadas e visibilidade:</strong> oculte temporariamente rotas, setores, rótulos ou tipos de nós para trabalhar sem poluição visual. Use <strong>Mostrar todas as camadas</strong> para restaurar a visualização. Ocultar uma camada não apaga dados.</li>
+ <li><strong>Bloquear seleção:</strong> bloqueie os planetas já posicionados para evitar movê-los por acidente. O bloqueio é temporário e não é salvo no JSON; desbloqueie antes de continuar a edição.</li>
+ <li><strong>Edição em lote:</strong> com os dois extremos de uma rota selecionados, altere o custo ou o tipo das rotas internas do grupo pelos controles de precisão. Isso permite padronizar trechos sem editar cada conexão separadamente.</li>
+ <li><strong>Histórico:</strong> use <strong>Desfazer/Refazer</strong> ou os comandos correspondentes no painel de histórico visual para corrigir operações recentes.</li>
+ <li><strong>Setores:</strong> com pelo menos seis planetas, o Forge distribui automaticamente o conjunto padrão de cinco setores: Núcleo, Norte, Sul, Leste e Oeste. Use os controles de setor para ocultar a visualização ou editar seus limites e posições.</li></ul>
+ <h3>Conferência final</h3><ol><li>Confirme no painel de indicadores que há <strong>28 planetas</strong>.</li><li>Confirme que há <strong>3 wormholes</strong>. A opção de ocultar/revelar altera apenas a visualização, não a contagem nem o arquivo.</li><li>Execute <strong>◎ Testar conectividade</strong> e corrija eventuais nós isolados ou componentes desconectados.</li><li>Se necessário, use <strong>Remover pontos sem conexões</strong> para excluir nós isolados e <strong>Remover espaços vazios</strong> para limpar nós ambientais desse tipo; revise o resultado depois da operação.</li><li>Use <strong>Enquadrar</strong> para revisar o mapa inteiro e <strong>Exportar JSON</strong> para guardar uma cópia independente.</li></ol>
+ <p class="manual-note"><strong>Recomendação:</strong> a variante (Método 2) é o caminho mais rápido para obter uma galáxia com 28 planetas e 3 wormholes. O mapa vazio (Método 3) oferece controle total sobre posições, rotas e pares especiais. O Método 4 é o atalho mais prático quando você já tem os 28 planetas e quer apenas sortear os wormholes. Em qualquer método, confira os indicadores e a conectividade antes de exportar.</p>
  </div></div>
 
  <p class="manual-intro">Fim do manual. O mapa continua editável acima; use o índice para voltar diretamente à seção desejada.</p>
