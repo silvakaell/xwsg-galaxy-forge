@@ -798,16 +798,13 @@ async function graphComponents(map) {
   return count;
 }
 async function selectFirstTwoNodes(page) {
-  const first = await page.locator('#svg g.node').nth(0).boundingBox();
-  expect(first).not.toBeNull();
-  await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
-  const second = await page.locator('#svg g.node').nth(1).boundingBox();
-  expect(second).not.toBeNull();
-  // Match the interaction sequence already proven by test 15: hold Shift
-  // across the physical mouse event rather than relying on click modifiers.
-  await page.keyboard.down('Shift');
-  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
-  await page.keyboard.up('Shift');
+  // Imported fixtures may leave the editor in a non-selection tool after
+  // previous interactions. Explicitly return to Select before interacting.
+  await page.locator('[data-mode="select"]').click();
+  const nodes = page.locator('#svg g.node');
+  await expect(nodes).toHaveCount(3);
+  await nodes.nth(0).click();
+  await nodes.nth(1).click({ modifiers: ['Shift'] });
   await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
 }
 
