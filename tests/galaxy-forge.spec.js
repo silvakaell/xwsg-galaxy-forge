@@ -692,7 +692,6 @@ test('50 Random generation: generated map has valid unique nodes and connected r
   const integrity = await page.evaluate(() => {
     const nodes = [...document.querySelectorAll('#svg g.node')];
     const ids = nodes.map(n => n.dataset.nodeId);
-    const rendered = new Set(ids);
     const routeLines = [...document.querySelectorAll('#svg .route-line')];
     return { ids, routeCount: routeLines.length, positions: nodes.map(n => n.getAttribute('transform')) };
   });
