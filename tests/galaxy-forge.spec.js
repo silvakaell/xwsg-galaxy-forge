@@ -2262,3 +2262,63 @@ test('181 Final UI integrity: all primary Organized menus remain available after
     await expect(page.locator('.ux-menubar .ux-menu').filter({ has: page.getByText(menu, { exact: true }) })).toHaveCount(1);
   }
 });
+
+
+test('182 Strategic generator: exposes all three selectable generation profiles', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await expect(page.locator('#gStrategicProfile')).toBeVisible();
+  await expect(page.locator('#gStrategicProfile option')).toHaveCount(3);
+  await expect(page.locator('#gStrategicProfile')).toHaveValue('balanced');
+});
+
+test('183 Strategic generator: recommended planet sizes update the editable count', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  for (const size of ['20', '28', '32', '40', '48', '70', '100']) {
+    await page.locator('#gStrategicSize').selectOption(size);
+    await expect(page.locator('#gCount')).toHaveValue(size);
+  }
+});
+
+test('184 Strategic generator: each profile applies its intended route parameters', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  const profile = page.locator('#gStrategicProfile');
+  await profile.selectOption('balanced');
+  await expect(page.locator('#gDensity')).toHaveValue('42');
+  await expect(page.locator('#gFlanks')).toHaveValue('72');
+  await expect(page.locator('#gRedundant')).toBeChecked();
+  await expect(page.locator('#gHighways')).toHaveValue('1');
+  await profile.selectOption('open');
+  await expect(page.locator('#gDensity')).toHaveValue('48');
+  await expect(page.locator('#gFlanks')).toHaveValue('94');
+  await expect(page.locator('#gRedundant')).toBeChecked();
+  await expect(page.locator('#gHighways')).toHaveValue('2');
+  await profile.selectOption('tactical');
+  await expect(page.locator('#gDensity')).toHaveValue('27');
+  await expect(page.locator('#gFlanks')).toHaveValue('52');
+  await expect(page.locator('#gRedundant')).not.toBeChecked();
+  await expect(page.locator('#gHighways')).toHaveValue('1');
+});
+
+test('185 Strategic generator: Tactical profile generates a connected 32-planet map', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await page.locator('#gStrategicProfile').selectOption('tactical');
+  await page.locator('#gStrategicSize').selectOption('32');
+  await page.locator('#gSeed').fill('320032');
+  await page.locator('#doGenerate').click();
+  const map = await readExportedMap(page, 'Balanced Strategic Tactical 32');
+  expect(map.nodes.filter(n => n.type === 'planet')).toHaveLength(32);
+  expect(map.generation.strategicProfile).toBe('tactical');
+  expect(await graphComponents(map)).toBe(1);
+});
+
+test('186 Strategic generator: Open Frontiers generates a connected 20-planet map', async ({ page }) => {
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
+  await page.locator('#gStrategicProfile').selectOption('open');
+  await page.locator('#gStrategicSize').selectOption('20');
+  await page.locator('#gSeed').fill('200020');
+  await page.locator('#doGenerate').click();
+  const map = await readExportedMap(page, 'Open Frontiers 20');
+  expect(map.nodes.filter(n => n.type === 'planet')).toHaveLength(20);
+  expect(map.generation.strategicProfile).toBe('open');
+  expect(await graphComponents(map)).toBe(1);
+});
