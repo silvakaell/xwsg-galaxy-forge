@@ -10,7 +10,9 @@ module.exports = defineConfig({
   expect: { timeout: 5000 },
   use: {
     baseURL: 'http://127.0.0.1:4173',
-    trace: 'retain-on-failure',
+    // Broad suite runs keep lightweight failure screenshots; traces can be enabled
+    // for a focused reproduction instead of producing gigabytes of ZIP attachments.
+    trace: 'off',
     screenshot: 'only-on-failure',
     ...devices['Desktop Chrome']
   },
