@@ -16,10 +16,17 @@ async function loadBlankMap(page) {
   await page.locator('#preset').selectOption('blank');
   await page.locator('#reset').click();
   await expect(page.locator('#svg g.node')).toHaveCount(0);
+  const mapSummary = page.locator('.ux-menubar .ux-menu > summary').getByText('Mapa', { exact: true });
+  const mapMenu = mapSummary.locator('xpath=..');
+  if (await mapMenu.evaluate(el => el.open).catch(() => false)) {
+    await mapSummary.click();
+    await expect.poll(() => mapMenu.evaluate(el => el.open)).toBe(false);
+  }
 }
 
 test.beforeEach(async ({ page }) => {
   pageErrors.set(page, []);
+  page.on('dialog', dialog => dialog.accept());
   page.on('pageerror', error => pageErrors.get(page).push(error.message));
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 15000 });
   await expect(page.locator('body')).toHaveClass(/ux-(organized|legacy)/);
