@@ -801,13 +801,9 @@ async function selectFirstTwoNodes(page) {
   const first = await page.locator('#svg g.node').nth(0).boundingBox();
   expect(first).not.toBeNull();
   await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
-  // Organized reserves Shift+drag for drawing a route. Ctrl+click is the
-  // unambiguous additive-selection gesture shared by the editor's node handler.
   const second = await page.locator('#svg g.node').nth(1).boundingBox();
   expect(second).not.toBeNull();
-  await page.keyboard.down('Control');
-  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
-  await page.keyboard.up('Control');
+  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2, { modifiers: ['Shift'] });
   await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
 }
 
@@ -1127,12 +1123,22 @@ test('77 Sectors: moving a sector handle does not move planets', async ({ page }
   await uploadMapFixture(page, sixPlanetSectorMap());
   await clickOrganizedControl(page, 'Visualizar', '#editSectors');
   const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
-  const handle = page.locator('#svg .sector-handle').first();
-  const box = await handle.boundingBox();
-  expect(box).not.toBeNull();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // Sector handles are drawn beneath planets. Choose one whose hit area is
+  // not covered by a node, otherwise the drag correctly moves that planet.
+  const handlePoint = await page.locator('#svg .sector-handle').evaluateAll((handles) => {
+    const nodes = [...document.querySelectorAll('#svg g.node')].map(n => {
+      const r = n.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    return handles.map(h => {
+      const r = h.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }).find(p => nodes.every(n => Math.hypot(p.x - n.x, p.y - n.y) > 32));
+  });
+  expect(handlePoint).toBeTruthy();
+  await page.mouse.move(handlePoint.x, handlePoint.y);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 50, { steps: 5 });
+  await page.mouse.move(handlePoint.x + 90, handlePoint.y + 50, { steps: 5 });
   await page.mouse.up();
   const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => [n.dataset.nodeId, n.getAttribute('transform')]).sort());
   expect(after).toEqual(before);
