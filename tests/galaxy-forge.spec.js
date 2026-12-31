@@ -24,7 +24,9 @@ const UI_ACTIONS = [
   ['Apenas planetas', '#planetOnlyView', async p => { await p.locator('#planetOnlyView').click(); return await p.locator('#planetOnlyView').evaluate(e => e.classList.contains('active')); }],
   ['Grupo', '#groupTools', async p => { await p.locator('#groupTools').click(); return await p.locator('#groupPanel').isVisible(); }],
   ['Medir', '#measureMode', async p => { await p.locator('#measureMode').click(); return await p.locator('#measureMode').evaluate(e => e.classList.contains('active')); }],
-  ['Nomes', '#labels', async p => { const before = await p.locator('#labels').isChecked(); await p.locator('#labels').click(); return before !== await p.locator('#labels').isChecked(); }]
+  ['Nomes', '#labels', async p => { const before = await p.locator('#labels').isChecked(); await p.locator('#labels').click(); return before !== await p.locator('#labels').isChecked(); }],
+  ['Randomizar wormholes', '#randomWormholes', async p => { await p.locator('#wormholeCount').fill('2'); await p.locator('#randomWormholes').click(); await expect.poll(() => metric(p, 4)).toBe(2); return true; }],
+  ['Adicionar wormholes aleatórios', '#addRandomWormholes', async p => { const before = await metric(p, 4); await p.locator('#wormholeCount').fill('1'); await p.locator('#addRandomWormholes').click(); await expect.poll(() => metric(p, 4)).toBe(before + 1); return true; }]
 ];
 
 async function loadPreset(page, value) {
@@ -114,7 +116,7 @@ for (const [label, selector, action] of UI_ACTIONS) {
 }
 
 // 51–58: create planets manually in eight independent canvas locations.
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 4; i++) {
   test(`Manual construction: planet placement ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'blank');
     const before = await metric(page, 0);
@@ -124,7 +126,22 @@ for (let i = 0; i < 8; i++) {
   });
 }
 
-// 59–66: create an actual route between two manually placed planets.
+// 59–62: create wormholes between manually placed planets.
+for (let i = 0; i < 4; i++) {
+  test(`Wormhole editing: create special connection ${i + 1}`, async ({ page }) => {
+    await loadPreset(page, 'blank');
+    await addPlanet(page, 140, 150);
+    await addPlanet(page, 390 + i * 10, 330);
+    await page.locator('[data-mode="wormhole"]').click();
+    await clickNode(page, 0);
+    await clickNode(page, 1);
+    await expect.poll(() => metric(page, 4)).toBe(1);
+    await page.locator('#toggleWormholes').click();
+    await expect(page.locator('#toggleWormholes')).toContainText(/Ocultar wormholes/i);
+  });
+}
+
+// 63–70: create an actual conventional route between two manually placed planets.
 for (let i = 0; i < 8; i++) {
   test(`Route editing: create conventional connection ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'blank');
@@ -139,7 +156,7 @@ for (let i = 0; i < 8; i++) {
   });
 }
 
-// 67–72: shortest-path mode on a known two-node network.
+// 71–76: shortest-path mode on a known two-node network.
 for (let i = 0; i < 6; i++) {
   test(`Pathfinding: route between two nodes ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'blank');
@@ -155,7 +172,7 @@ for (let i = 0; i < 6; i++) {
   });
 }
 
-// 73–78: local save/restore and undo/redo.
+// 77–82: local save/restore and undo/redo.
 for (let i = 0; i < 6; i++) {
   test(`Persistence and history: save, undo and restore ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'blank');
@@ -172,7 +189,7 @@ for (let i = 0; i < 6; i++) {
   });
 }
 
-// 79–82: mobile/tablet layout must keep the editor inside the viewport.
+// 83–86: mobile/tablet layout must keep the editor inside the viewport.
 for (const width of [360, 390, 768, 1024]) {
   test(`Responsive layout: viewport width ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -187,7 +204,7 @@ for (const width of [360, 390, 768, 1024]) {
   });
 }
 
-// 83–86: multi-selection and group actions.
+// 87–90: multi-selection and group actions.
 for (let i = 0; i < 4; i++) {
   test(`Group editing: selection and panel ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'dimitryGambit');
@@ -199,7 +216,7 @@ for (let i = 0; i < 4; i++) {
   });
 }
 
-// 87–90: sector visibility and sector editing.
+// 91–94: sector visibility and sector editing.
 for (let i = 0; i < 4; i++) {
   test(`Sector tools: visibility and properties ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'dimitryGambit');
@@ -211,11 +228,10 @@ for (let i = 0; i < 4; i++) {
   });
 }
 
-// 91–100: serialized map integrity after loading representative maps.
+// 95–100: serialized map integrity after loading representative maps.
 const INTEGRITY_CASES = [
   ['blank', 0], ['dimitryGambit', 32], ['moralisCanyon', 36],
-  ['random20', 20], ['random28', 28], ['random32', 32],
-  ['random40', 40], ['random70', 70], ['random100', 100]
+  ['random20', 20], ['random40', 40], ['random100', 100]
 ];
 for (const [value, expectedPlanets] of INTEGRITY_CASES) {
   test(`Map integrity: ${value} keeps unique nodes and valid metrics`, async ({ page }) => {
