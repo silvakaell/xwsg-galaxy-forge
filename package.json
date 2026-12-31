@@ -1,0 +1,11 @@
+{
+  "name": "xwsg-galaxy-forge",
+  "private": true,
+  "version": "3.7.0",
+  "scripts": {
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  }
+}
