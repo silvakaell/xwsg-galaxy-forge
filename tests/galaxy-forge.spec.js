@@ -43,6 +43,12 @@ async function loadPreset(page, value) {
   await openOrganizedMenu(page, 'Mapa');
   await page.locator('#preset').selectOption(value);
   await page.locator('#reset').click();
+  // Fixed library maps open a choice dialog first; explicitly load the original
+  // instead of mistaking the previously open map for a successful preset load.
+  if (await page.locator('#variantDialog').isVisible().catch(() => false)) {
+    await page.locator('#loadOriginalVariant').click();
+    await expect(page.locator('#variantDialog')).toBeHidden();
+  }
   if (value === 'blank') {
     await expect(page.locator('#svg g.node')).toHaveCount(0);
   } else {
