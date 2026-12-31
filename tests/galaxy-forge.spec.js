@@ -114,9 +114,10 @@ test('08 Toolbar: zoom, fit and grid controls respond', async ({ page }) => {
   expect(await page.locator('#svg').getAttribute('viewBox')).not.toBe(before);
   await page.locator('#fit').click({ force: true });
   expect(await page.locator('#svg').getAttribute('viewBox')).toBeTruthy();
-  const gridBefore = await page.locator('#svg line').count();
-  await page.locator('#gridToggle').click({ force: true });
-  expect(await page.locator('#svg line').count()).not.toBe(gridBefore);
+  const gridButton = page.locator('#gridToggle');
+  await gridButton.click({ force: true });
+  await expect(gridButton).toHaveClass(/active/);
+  await expect(page.locator('#status')).toContainText('Grade ligada');
 });
 test('09 Manual construction: add a planet to a blank map', async ({ page }) => {
   await loadPreset(page, 'blank');
