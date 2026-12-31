@@ -231,7 +231,7 @@ for (let i = 0; i < 4; i++) {
 // 95–100: serialized map integrity after loading representative maps.
 const INTEGRITY_CASES = [
   ['blank', 0], ['dimitryGambit', 32], ['moralisCanyon', 36],
-  ['random20', 20], ['random40', 40], ['random100', 100]
+  ['random20', 20], ['random28', 28], ['random40', 40], ['random100', 100]
 ];
 for (const [value, expectedPlanets] of INTEGRITY_CASES) {
   test(`Map integrity: ${value} keeps unique nodes and valid metrics`, async ({ page }) => {
