@@ -12,13 +12,33 @@ async function openOrganizedMenu(page, name) {
   if (!(await details.evaluate(el => el.open))) await summary.click();
   await expect.poll(() => details.evaluate(el => el.open)).toBe(true);
 }
-async function clickOrganizedControl(page, menuName, selector) {
-  const organized = await page.locator('body').evaluate(el => el.classList.contains('ux-organized'));
-  if (organized) {
-    await openOrganizedMenu(page, menuName);
-    await expect(page.locator(selector), `Controle ${selector} deve estar visível no menu "${menuName}"`).toBeVisible();
+// Resolves the current menu owner from the live DOM instead of assuming
+// that a control will always remain in the same Organized menu.
+async function clickOrganizedControl(page, expectedMenu, selector) {
+  const control = page.locator(selector);
+  await expect(control, `O controle ${selector} deve existir uma única vez`).toHaveCount(1);
+  const mode = await page.locator('body').evaluate(el =>
+    el.classList.contains('ux-organized') ? 'organized' :
+    el.classList.contains('ux-legacy') ? 'legacy' : 'unknown'
+  );
+  expect(mode, 'A interface deve estar explicitamente em Organized ou Legacy').not.toBe('unknown');
+
+  const ownerMenu = await control.evaluate(el => {
+    const menu = el.closest('.ux-menu');
+    return menu?.querySelector(':scope > summary')?.textContent.trim() || null;
+  });
+
+  if (mode === 'organized' && ownerMenu) {
+    if (expectedMenu) {
+      expect(ownerMenu, `${selector} deve pertencer ao menu atual esperado`).toBe(expectedMenu);
+    }
+    await openOrganizedMenu(page, ownerMenu);
+  } else if (mode === 'organized' && expectedMenu) {
+    throw new Error(`O controle ${selector} não está dentro de um menu Organized`);
   }
-  await page.locator(selector).click();
+
+  await expect(control, `O controle ${selector} deve estar visível e utilizável em ${mode}`).toBeVisible();
+  await control.click();
 }
 async function loadPreset(page, value) {
   await openOrganizedMenu(page, 'Mapa');
@@ -456,11 +476,27 @@ test('32 Cleanup: remove isolated nodes while preserving connected nodes', async
   await addPlanet(page, 100, 100);
   await addPlanet(page, 400, 100);
   await addPlanet(page, 800, 600);
-  await page.locator('[data-mode="route"]').click();
-  await clickNode(page, 0);
-  await clickNode(page, 1);
+
+  // Planet placement auto-connects new nodes. Import a valid map fixture with
+  // one explicit edge so the third node is genuinely isolated.
+  const fixtureDownload = await exportCurrentMap(page, 'fixture de pontos isolados');
+  const fixture = JSON.parse(await fs.readFile(await fixtureDownload.path(), 'utf8'));
+  const [connectedA, connectedB, isolated] = fixture.nodes.map(node => node.id);
+  fixture.routes = [{ a: connectedA, b: connectedB, cost: 1, type: 'normal' }];
+  await page.locator('#file').setInputFiles({
+    name: 'isolated-nodes.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(fixture))
+  });
+  await expect(page.locator('#svg g.node')).toHaveCount(3);
+  await expect(page.locator('#svg line.route-line')).toHaveCount(1);
+
   await clickOrganizedControl(page, 'Editar', '#deleteIsolated');
   await expect(page.locator('#svg g.node')).toHaveCount(2);
+  const remainingIds = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId));
+  expect(remainingIds.sort()).toEqual([connectedA, connectedB].sort());
+  expect(remainingIds).not.toContain(isolated);
+  await expect(page.locator('#svg line.route-line')).toHaveCount(1);
   await expect(page.locator('#status')).toContainText(/ponto(s)? isolado(s)? removido/i);
 });
 test('33 Connectivity: diagnostic reports network status without deleting nodes', async ({ page }) => {
@@ -565,13 +601,25 @@ test('43 Wormholes: adding a requested random pair preserves existing routes', a
 });
 test('44 Wormholes: zero-count randomization removes wormholes but preserves normal routes', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
-  const normalBefore = await metric(page, 2);
+  const beforeDownload = await exportCurrentMap(page, 'rotas antes da limpeza');
+  const before = JSON.parse(await fs.readFile(await beforeDownload.path(), 'utf8'));
+  const normalRoutes = data => data.routes
+    .filter(route => route.type !== 'wormhole')
+    .map(route => [route.a, route.b].sort().join('|') + ':' + (route.cost ?? 1))
+    .sort();
+  const normalBefore = normalRoutes(before);
+  expect(normalBefore.length).toBeGreaterThan(0);
+
   await openOrganizedMenu(page, 'Editar');
   await page.locator('#wormholeCount').fill('0');
-  await page.locator('#randomWormholes').click();
+  await clickOrganizedControl(page, 'Editar', '#randomWormholes');
   await expect(page.locator('#status')).toContainText(/0 wormhole/i);
   await expect.poll(() => metric(page, 4)).toBe(0);
-  expect(await metric(page, 2)).toBe(normalBefore);
+
+  const afterDownload = await exportCurrentMap(page, 'rotas depois da limpeza');
+  const after = JSON.parse(await fs.readFile(await afterDownload.path(), 'utf8'));
+  expect(normalRoutes(after)).toEqual(normalBefore);
+  expect(after.routes.every(route => route.type !== 'wormhole')).toBeTruthy();
 });
 test('45 Wormholes: impossible requested count is rejected without changing the map', async ({ page }) => {
   await loadPreset(page, 'blank');
