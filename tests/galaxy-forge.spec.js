@@ -689,3 +689,23 @@ test('50 Random generation: generated map has valid unique nodes and connected r
   expect(integrity.positions.every(p => p && /translate\(/.test(p))).toBeTruthy();
   expect(integrity.invalidRoutes).toBe(0);
 });
+test('51 Context menu: menu can always be dismissed', async ({ page }) => {
+  await loadPreset(page, 'blank');
+
+  const openContextMenu = async () => {
+    await page.locator('#svg').click({ button: 'right', position: { x: 300, y: 280 } });
+    await expect(page.locator('#mapContextMenu')).toBeVisible();
+  };
+
+  await openContextMenu();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#mapContextMenu')).toBeHidden();
+
+  await openContextMenu();
+  await page.locator('#status').click();
+  await expect(page.locator('#mapContextMenu')).toBeHidden();
+
+  await openContextMenu();
+  await page.locator('#contextMenuClose').click();
+  await expect(page.locator('#mapContextMenu')).toBeHidden();
+});
