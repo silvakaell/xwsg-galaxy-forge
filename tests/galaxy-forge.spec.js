@@ -219,8 +219,16 @@ test('14 Precision: node locks reset after loading another map', async ({ page }
 });
 test('15 Group editing: multi-selection opens the group panel', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
-  await page.locator('#svg g.node').nth(0).click();
-  await page.locator('#svg g.node').nth(1).click({ modifiers: ['Shift'] });
+  const nodes = page.locator('#svg g.node');
+  const first = await nodes.nth(0).boundingBox();
+  const second = await nodes.nth(1).boundingBox();
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
+  await page.keyboard.up('Shift');
+  await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
   await clickOrganizedControl(page, 'Visualizar', '#groupTools');
   await expect(page.locator('#groupPanel')).toBeVisible();
   await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
@@ -284,8 +292,13 @@ test('19 JSON roundtrip: export and re-import preserve nodes and sectors', async
   expect(ids).toEqual(exportedIds);
   const routeCount = await page.locator('#svg line.route-line').count();
   expect(routeCount).toBe(data.routes.length);
-  const importedSectorCount = await page.locator('#svg .sector-shape').count();
-  expect(importedSectorCount).toBe(data.sectors.length);
+  // Sector polygons are clipped to the map bounds and may be geometrically
+  // degenerate; validate the persisted model rather than rendered polygon count.
+  const roundtripDownload = await exportCurrentMap(page, 'Mapa reimportado');
+  const roundtrip = JSON.parse(await fs.readFile(await roundtripDownload.path(), 'utf8'));
+  expect(roundtrip.sectors).toEqual(data.sectors);
+  const sectorAssignments = ns => ns.map(n => [n.id, n.sectorId || null]).sort((a,b) => a[0].localeCompare(b[0]));
+  expect(sectorAssignments(roundtrip.nodes)).toEqual(sectorAssignments(data.nodes));
 });
 
 // 20–21: narrow and tablet layouts.
@@ -322,14 +335,24 @@ test('22 Wormhole generation: randomize the requested count', async ({ page }) =
 });
 test('23 View controls: planet-only view and measurement mode respond', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
-  const nodeCount = await page.locator('#svg g.node').count();
+  // Add a known non-planet node so the filter has something concrete to hide.
+  await page.locator('#svg').click({ button: 'right', position: { x: 520, y: 650 } });
+  await page.locator('[data-context-type="station"]').click();
+  const stationTitles = page.locator('#svg g.node title').filter({ hasText: 'Estação' });
+  await expect(stationTitles).toHaveCount(1);
+  const planetIds = await page.locator('#svg g.node').evaluateAll(ns =>
+    ns.filter(n => !n.querySelector('title')?.textContent.includes('Estação'))
+      .map(n => n.dataset.nodeId).sort()
+  );
   await clickOrganizedControl(page, 'Visualizar', '#planetOnlyView');
   await expect(page.locator('#planetOnlyView')).toHaveClass(/active/);
   await expect(page.locator('#status')).toContainText(/Visão de planetas/i);
-  await expect.poll(() => page.locator('#svg g.node:visible').count()).toBeLessThan(nodeCount);
+  await expect(page.locator('#svg g.node title').filter({ hasText: 'Estação' })).toHaveCount(0);
+  const visiblePlanetIds = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  expect(visiblePlanetIds).toEqual(planetIds);
   await clickOrganizedControl(page, 'Visualizar', '#planetOnlyView');
   await expect(page.locator('#planetOnlyView')).not.toHaveClass(/active/);
-  await expect.poll(() => page.locator('#svg g.node:visible').count()).toBe(nodeCount);
+  await expect(page.locator('#svg g.node title').filter({ hasText: 'Estação' })).toHaveCount(1);
   await clickOrganizedControl(page, 'Visualizar', '#measureMode');
   await expect(page.locator('#measureMode')).toHaveClass(/active/);
   await expect(page.locator('#status')).toContainText(/Selecione dois nós para medir/i);
