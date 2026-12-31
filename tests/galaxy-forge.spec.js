@@ -13,8 +13,8 @@ async function openOrganizedMenu(page, name) {
   const count = await openMenus.count();
   for (let i = 0; i < count; i++) {
     const menu = openMenus.nth(i);
-    const isTarget = await menu.evaluate((el, target) => el === target, await details.elementHandle());
-    if (!isTarget) await menu.locator(':scope > summary').click();
+    const label = (await menu.locator(':scope > summary').innerText()).trim();
+    if (label !== name) await menu.locator(':scope > summary').click();
   }
   if (!(await details.evaluate(el => el.open))) await summary.click();
   await expect.poll(() => details.evaluate(el => el.open)).toBe(true);
@@ -372,7 +372,6 @@ test('21 Responsive layout: tablet viewport 768px has no horizontal overflow', a
 // 22–25: wormhole generation, visibility, themes and application integrity.
 test('22 Wormhole generation: randomize the requested count', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
-  await openOrganizedMenu(page, 'Editar');
   await openOrganizedMenu(page, 'Editar');
   await page.locator('#wormholeCount').fill('2');
   await page.locator('#randomWormholes').click();
