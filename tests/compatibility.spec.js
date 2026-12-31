@@ -57,12 +57,12 @@ test('Compat 03: every primary Organized menu opens and closes', async ({ page }
   }
 });
 
-test('Compat 04: blank map can be loaded and a planet can be added by pointer/touch', async ({ page }) => {
+test('Compat 04: blank map can be loaded and a planet can be added by pointer/touch', async ({ page, isMobile }) => {
   await page.locator('#uxMode').selectOption('organized');
   await loadBlankMap(page);
   await page.locator('[data-mode="planet"]').click();
   const canvas = page.locator('#svg');
-  if (page.context()._options?.isMobile) {
+  if (isMobile) {
     await canvas.tap({ position: { x: 140, y: 150 } });
   } else {
     await canvas.click({ position: { x: 140, y: 150 } });
