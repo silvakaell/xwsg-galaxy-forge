@@ -121,8 +121,9 @@ test('08 Toolbar: zoom, fit and grid controls respond', async ({ page }) => {
   await page.locator('#zoomIn').click();
   await expect.poll(() => page.locator('#svg').getAttribute('viewBox')).not.toBe(before);
   await openOrganizedMenu(page, 'Visualizar');
+  const beforeFit = await page.locator('#svg').getAttribute('viewBox');
   await page.locator('#fit').click();
-  await expect(page.locator('#svg').getAttribute('viewBox')).toBeTruthy();
+  await expect.poll(() => page.locator('#svg').getAttribute('viewBox')).not.toBe(beforeFit);
   const gridButton = page.locator('#gridToggle');
   const gridLines = page.locator('#svg line[stroke="#5d7890"][opacity="0.18"]');
   await expect(gridLines).toHaveCount(0);
@@ -164,8 +165,17 @@ test('11 Wormhole editing: create a special connection', async ({ page }) => {
   await clickNode(page, 1);
   await clickNode(page, 2);
   await expect.poll(() => metric(page, 4)).toBe(1);
+  const wormholeToggle = page.locator('#toggleWormholes');
   await clickOrganizedControl(page, 'Visualizar', '#toggleWormholes');
-  await expect(page.locator('#toggleWormholes')).toContainText(/Ocultar wormholes/i);
+  await expect(wormholeToggle).toContainText(/Ocultar wormholes/i);
+  await expect(wormholeToggle).toHaveClass(/active/);
+  await expect(page.locator('#status')).toContainText(/Wormholes visíveis no editor/i);
+  await clickOrganizedControl(page, 'Visualizar', '#toggleWormholes');
+  await expect(wormholeToggle).toContainText(/Revelar wormholes/i);
+  await expect(wormholeToggle).not.toHaveClass(/active/);
+  await expect(page.locator('#status')).toContainText(/Wormholes ocultos visualmente/i);
+  // A conexão continua existindo mesmo quando sua representação é ocultada.
+  expect(await metric(page, 4)).toBe(1);
 });
 test('12 Pathfinding: calculate a route between connected nodes', async ({ page }) => {
   await loadPreset(page, 'blank');
@@ -174,10 +184,16 @@ test('12 Pathfinding: calculate a route between connected nodes', async ({ page 
   await page.locator('[data-mode="route"]').click();
   await clickNode(page, 0);
   await clickNode(page, 1);
+  const nodeLabels = await page.locator('#svg g.node .nodeLabel').allTextContents();
+  expect(nodeLabels.length).toBeGreaterThanOrEqual(2);
   await page.locator('[data-mode="path"]').click();
   await clickNode(page, 0);
   await clickNode(page, 1);
-  await expect(page.locator('#status')).toContainText(/Percurso/i);
+  const pathStatus = page.locator('#status');
+  await expect(pathStatus).toContainText(/Percurso: 1 turno\(s\)/i);
+  const result = await pathStatus.textContent();
+  expect(result).toContain(nodeLabels[0].trim());
+  expect(result).toContain(nodeLabels[1].trim());
 });
 
 // 13–16: precision, groups and sectors.
@@ -207,14 +223,18 @@ test('15 Group editing: multi-selection opens the group panel', async ({ page })
   await page.locator('#svg g.node').nth(1).click({ modifiers: ['Shift'] });
   await clickOrganizedControl(page, 'Visualizar', '#groupTools');
   await expect(page.locator('#groupPanel')).toBeVisible();
-  await expect(page.locator('#groupStatus')).toContainText(/selecionado/i);
+  await expect(page.locator('#groupStatus')).toContainText('2 elemento(s) selecionado(s)');
 });
 test('16 Sector tools: edit mode and visibility toggle work', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
   await clickOrganizedControl(page, 'Visualizar', '#editSectors');
+  await expect(page.locator('#status')).toContainText(/Edição de setores aberta/i);
   await expect(page.locator('#props')).toContainText(/setor/i);
+  await expect(page.locator('#sectorToggle')).toHaveClass(/active/);
   const before = await page.locator('#sectorToggle').textContent();
   await clickOrganizedControl(page, 'Visualizar', '#sectorToggle');
+  await expect(page.locator('#sectorToggle')).not.toHaveClass(/active/);
+  await expect(page.locator('#status')).toContainText(/Setores territoriais ocultos/i);
   expect(await page.locator('#sectorToggle').textContent()).not.toBe(before);
 });
 
@@ -228,11 +248,13 @@ test('17 Persistence: save, undo and restore the saved map', async ({ page }) =>
   await addPlanet(page, 350, 320);
   await page.locator('#undo').click();
   await expect.poll(() => metric(page, 0)).toBe(savedCount);
+  const savedIds = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
   await addPlanet(page, 500, 420);
   await openOrganizedMenu(page, 'Arquivo');
   await page.locator('#import').click();
   await expect.poll(() => metric(page, 0)).toBe(savedCount);
-  expect(await page.locator('#svg g.node').count()).toBe(savedCount);
+  const restoredIds = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  expect(restoredIds).toEqual(savedIds);
 });
 test('18 JSON export: five-planet map exports without sector assignments', async ({ page }) => {
   await loadPreset(page, 'blank');
@@ -257,8 +279,13 @@ test('19 JSON roundtrip: export and re-import preserve nodes and sectors', async
   expect(await metric(page, 0)).toBe(7);
   await page.locator('#file').setInputFiles({ name: 'roundtrip.json', mimeType: 'application/json', buffer });
   await expect.poll(() => metric(page, 0)).toBe(6);
-  const ids = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId));
-  expect(new Set(ids).size).toBe(6);
+  const ids = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+  const exportedIds = data.nodes.map(n => n.id).sort();
+  expect(ids).toEqual(exportedIds);
+  const routeCount = await page.locator('#svg line.route-line').count();
+  expect(routeCount).toBe(data.routes.length);
+  const importedSectorCount = await page.locator('#svg .sector-shape').count();
+  expect(importedSectorCount).toBe(data.sectors.length);
 });
 
 // 20–21: narrow and tablet layouts.
@@ -295,10 +322,17 @@ test('22 Wormhole generation: randomize the requested count', async ({ page }) =
 });
 test('23 View controls: planet-only view and measurement mode respond', async ({ page }) => {
   await loadPreset(page, 'dimitryGambit');
+  const nodeCount = await page.locator('#svg g.node').count();
   await clickOrganizedControl(page, 'Visualizar', '#planetOnlyView');
   await expect(page.locator('#planetOnlyView')).toHaveClass(/active/);
+  await expect(page.locator('#status')).toContainText(/Visão de planetas/i);
+  await expect.poll(() => page.locator('#svg g.node:visible').count()).toBeLessThan(nodeCount);
+  await clickOrganizedControl(page, 'Visualizar', '#planetOnlyView');
+  await expect(page.locator('#planetOnlyView')).not.toHaveClass(/active/);
+  await expect.poll(() => page.locator('#svg g.node:visible').count()).toBe(nodeCount);
   await clickOrganizedControl(page, 'Visualizar', '#measureMode');
   await expect(page.locator('#measureMode')).toHaveClass(/active/);
+  await expect(page.locator('#status')).toContainText(/Selecione dois nós para medir/i);
   const lasso = page.getByRole('button', { name: 'Seleção por laço: ligar/desligar', exact: true });
   await lasso.click();
   await expect(page.locator('#organizedRecent')).toHaveText('Laço ativado');
@@ -308,11 +342,12 @@ test('23 View controls: planet-only view and measurement mode respond', async ({
 });
 test('24 Themes: all four themes preserve the loaded map', async ({ page }) => {
   await openOrganizedMenu(page, 'Arquivo');
-  const before = await page.locator('#svg g.node').count();
+  const before = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
   for (const theme of ['night', 'imperial', 'rebel', 'mercenary']) {
     await page.locator('#themeSelect').selectOption(theme);
     await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
-    expect(await page.locator('#svg g.node').count()).toBe(before);
+    const after = await page.locator('#svg g.node').evaluateAll(ns => ns.map(n => n.dataset.nodeId).sort());
+    expect(after).toEqual(before);
   }
 });
 test('25 Map integrity: all rendered nodes have unique IDs and valid positions', async ({ page }) => {
