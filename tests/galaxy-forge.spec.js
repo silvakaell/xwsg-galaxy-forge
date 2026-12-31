@@ -754,11 +754,16 @@ test('51 Context menu: menu can always be dismissed', async ({ page }) => {
 
 // 52–63: adversarial JSON validation and import normalization.
 async function uploadMapFixture(page, map, filename = 'fixture.json') {
+  // Reset the status before dispatching the async File.text() handler so every
+  // fixture upload waits for its own success or validation-error result.
+  await page.locator('#status').evaluate(el => { el.textContent = 'Aguardando importação do fixture…'; });
   await page.locator('#file').setInputFiles({
     name: filename,
     mimeType: 'application/json',
     buffer: Buffer.from(typeof map === 'string' ? map : JSON.stringify(map))
   });
+  await expect.poll(() => page.locator('#status').textContent())
+    .toMatch(/^(Mapa JSON carregado:|Erro ao carregar JSON:)/);
 }
 function smallMap(nodes = [
   { id: 'a', name: 'Alpha', x: 100, y: 100, type: 'planet', owner: 'neutral', value: 2 },
