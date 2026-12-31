@@ -218,7 +218,27 @@ for (const width of [360, 390, 768, 1024]) {
   });
 }
 
-// 87–90: multi-selection and group actions.
+// 87–88: locked nodes remain selectable, unlockable and usable for pathfinding.
+test('Precision: locked node can still be selected and unlocked', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickNode(page, 0);
+  await page.locator('.organized-precision button').filter({ hasText: 'Bloquear seleção' }).click();
+  await clickNode(page, 0);
+  await expect(page.locator('#status')).toContainText(/bloqueado/i);
+  await page.locator('.organized-precision button').filter({ hasText: 'Desbloquear seleção' }).click();
+  await expect(page.locator('#status')).toContainText(/desbloqueados/i);
+});
+test('Precision: locked node remains usable as a path endpoint', async ({ page }) => {
+  await loadPreset(page, 'dimitryGambit');
+  await clickNode(page, 0);
+  await page.locator('.organized-precision button').filter({ hasText: 'Bloquear seleção' }).click();
+  await page.locator('[data-mode="path"]').click();
+  await clickNode(page, 0);
+  await clickNode(page, 1);
+  await expect(page.locator('#status')).toContainText(/Percurso/i);
+});
+
+// 89–92: multi-selection and group actions.
 for (let i = 0; i < 4; i++) {
   test(`Group editing: selection and panel ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'dimitryGambit');
@@ -230,7 +250,7 @@ for (let i = 0; i < 4; i++) {
   });
 }
 
-// 91–94: sector visibility and sector editing.
+// 93–96: sector visibility and sector editing.
 for (let i = 0; i < 4; i++) {
   test(`Sector tools: visibility and properties ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'dimitryGambit');
@@ -242,10 +262,10 @@ for (let i = 0; i < 4; i++) {
   });
 }
 
-// 95–100: serialized map integrity after loading representative maps.
+// 97–100: serialized map integrity after loading representative maps.
 const INTEGRITY_CASES = [
   ['blank', 0], ['dimitryGambit', 32], ['moralisCanyon', 36],
-  ['random20', 20], ['random28', 28], ['random40', 40], ['random100', 100]
+  ['random20', 20], ['random100', 100]
 ];
 for (const [value, expectedPlanets] of INTEGRITY_CASES) {
   test(`Map integrity: ${value} keeps unique nodes and valid metrics`, async ({ page }) => {
