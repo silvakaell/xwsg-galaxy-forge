@@ -1,4 +1,4 @@
-# XWSG Galaxy Forge 3.6.14
+# XWSG Galaxy Forge 3.7.2
 
 Editor independente de mapas galácticos para XWSG, feito em HTML e JavaScript. A versão publicada funciona no navegador e não exige servidor, instalação, internet ou API para editar e gerar mapas.
 
@@ -24,11 +24,11 @@ Clique em ✎ Editar setores para abrir o painel de edição. No mapa, clique no
 
 Use **Gerar rápido** para modelos predefinidos ou **Configurar geração** para escolher catálogo, quantidade de planetas, setores, jogadores/Homeworlds, topologia, espaçamento, highways, densidade, flancos, custos, redundância, wormholes e elementos de trânsito. A mesma configuração e semente reproduzem a geração. Os nomes podem vir de catálogos Star Wars; coordenadas e ligações geradas são construções de cenário, não uma afirmação de geografia canônica exata.
 
-## Validação da versão 3.5
+## Validação automatizada
 
-A bateria atual registra **50/50 testes aprovados**, com 4 casos de rejeição esperada quando a quantidade de wormholes não pode ser distribuída sem usar Homeworlds. Foram verificados contagem de planetas, IDs, extremidades e duplicidade de rotas, auto-conexões, custos, conectividade convencional, quantidade de Homeworlds, wormholes e validação de pedidos impossíveis. Resultados detalhados em `test-results.json`.
+Em 31/12/2026, a suíte E2E de navegador foi concluída com **186/186 testes aprovados**, executados em Chromium e distribuídos em quatro shards do GitHub Actions. A rodada também concluiu com sucesso a etapa de limpeza de relatórios históricos.
 
-A validação foi executada diretamente sobre a função procedural embutida no HTML, em testes automatizados de lógica. Não equivale a um teste manual completo em navegadores/dispositivos.
+Essa validação cobre os fluxos automatizados existentes da interface e do editor. Não equivale a uma inspeção manual de todos os dispositivos, navegadores ou cenários possíveis.
 
 ## Limitações
 
