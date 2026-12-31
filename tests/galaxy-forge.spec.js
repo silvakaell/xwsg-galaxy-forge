@@ -697,7 +697,7 @@ test('50 Random generation: generated map has valid unique nodes and connected r
   });
   expect(integrity.ids.length).toBe(40);
   expect(new Set(integrity.ids).size).toBe(40);
-  expect(integrity.positions.every(p => p && /translate\\(/.test(p))).toBeTruthy();
+  expect(integrity.positions.every(p => p && /translate\(/.test(p))).toBeTruthy();
   expect(integrity.routeCount).toBeGreaterThan(0);
 
   // SVG route elements do not expose endpoint IDs; validate source data via JSON.
