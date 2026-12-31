@@ -1353,7 +1353,7 @@ test('91 Group clipboard: clearing selection does not delete copied map data', a
 // 92–101: deeper structural checks for generation, graph integrity and editing history.
 test('92 Generator determinism: identical options and seed reproduce the same map', async ({ page }) => {
   const generate = async () => {
-    await page.locator('#generateBtn').click();
+    await clickOrganizedControl(page, 'Gerar', '#generateBtn');
     await page.locator('#gName').fill('Teste determinístico');
     await page.locator('#gCount').fill('24');
     await page.locator('#gGroups').fill('4');
@@ -1376,7 +1376,7 @@ test('92 Generator determinism: identical options and seed reproduce the same ma
 });
 
 test('93 Generator topology: generated map is a single connected component', async ({ page }) => {
-  await page.locator('#generateBtn').click();
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
   await page.locator('#gCount').fill('28');
   await page.locator('#gGroups').fill('5');
   await page.locator('#gPlayers').fill('3');
@@ -1389,7 +1389,7 @@ test('93 Generator topology: generated map is a single connected component', asy
 });
 
 test('94 Homeworld allocation: generator creates one distinct capital per player', async ({ page }) => {
-  await page.locator('#generateBtn').click();
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
   await page.locator('#gCount').fill('24');
   await page.locator('#gGroups').fill('4');
   await page.locator('#gPlayers').fill('4');
@@ -1404,7 +1404,7 @@ test('94 Homeworld allocation: generator creates one distinct capital per player
 });
 
 test('95 Wormhole structure: generated pairs never reuse endpoints or homeworlds', async ({ page }) => {
-  await page.locator('#generateBtn').click();
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
   await page.locator('#gCount').fill('32');
   await page.locator('#gGroups').fill('5');
   await page.locator('#gPlayers').fill('4');
@@ -1431,7 +1431,7 @@ test('95 Wormhole structure: generated pairs never reuse endpoints or homeworlds
 });
 
 test('96 Generated graph integrity: no self-routes, duplicate edges or dangling endpoints', async ({ page }) => {
-  await page.locator('#generateBtn').click();
+  await clickOrganizedControl(page, 'Gerar', '#generateBtn');
   await page.locator('#gCount').fill('36');
   await page.locator('#gGroups').fill('6');
   await page.locator('#gPlayers').fill('3');
@@ -1785,7 +1785,7 @@ test('128 Generator submit: valid custom configuration opens a connected 24-plan
   const map = await readExportedMap(page, 'campanha customizada');
   expect(map.nodes.filter(n => n.type === 'planet')).toHaveLength(24);
   expect(await graphComponents(map)).toBe(1);
-  await expect(page.locator('#status')).toContainText(/Mapa gerado/i);
+  await expect(page.locator('#status')).toContainText(/exportado em JSON/i);
 });
 
 test('129 Quick generation: selected crossed-40 preset creates exactly 40 planets', async ({ page }) => {
@@ -1803,7 +1803,7 @@ test('130 Connectivity analysis: connected Dimitry Gambit is approved without mu
   await loadPreset(page, 'dimitryGambit');
   const before = await readExportedMap(page, 'antes da analise de conectividade');
   await clickOrganizedControl(page, 'Analisar', '#connectivityBtn');
-  await expect(page.locator('#status')).toContainText(/Teste de conectividade/i);
+  await expect(page.locator('#status')).toContainText(/Teste aprovado:/i);
   await expect(page.locator('#analysis')).toContainText(/APROVADO/i);
   const after = await readExportedMap(page, 'depois da analise de conectividade');
   expect(after.nodes.map(n => n.id).sort()).toEqual(before.nodes.map(n => n.id).sort());
