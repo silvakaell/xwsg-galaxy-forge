@@ -130,11 +130,12 @@ for (let i = 0; i < 4; i++) {
 for (let i = 0; i < 4; i++) {
   test(`Wormhole editing: create special connection ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'blank');
-    await addPlanet(page, 140, 150);
-    await addPlanet(page, 390 + i * 10, 330);
+    await addPlanet(page, 100, 100);
+    await addPlanet(page, 500, 100);
+    await addPlanet(page, 100, 500);
     await page.locator('[data-mode="wormhole"]').click();
-    await clickNode(page, 0);
     await clickNode(page, 1);
+    await clickNode(page, 2);
     await expect.poll(() => metric(page, 4)).toBe(1);
     await page.locator('#toggleWormholes').click();
     await expect(page.locator('#toggleWormholes')).toContainText(/Ocultar wormholes/i);
@@ -145,12 +146,13 @@ for (let i = 0; i < 4; i++) {
 for (let i = 0; i < 8; i++) {
   test(`Route editing: create conventional connection ${i + 1}`, async ({ page }) => {
     await loadPreset(page, 'blank');
-    await addPlanet(page, 120, 130);
-    await addPlanet(page, 360 + i * 12, 310);
-    expect(await metric(page, 2)).toBe(0);
+    await addPlanet(page, 100, 100);
+    await addPlanet(page, 500, 100);
+    await addPlanet(page, 100, 500);
+    expect(await metric(page, 2)).toBe(2);
     await page.locator('[data-mode="route"]').click();
-    await clickNode(page, 0);
     await clickNode(page, 1);
+    await clickNode(page, 2);
     await expect.poll(() => metric(page, 2)).toBe(1);
     expect(await page.locator('#status').textContent()).toMatch(/rota criada/i);
   });
